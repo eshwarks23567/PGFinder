@@ -88,3 +88,23 @@ test("a card is marked estimated when either slot is estimated", async () => {
   const r = (await searchPgs(infosys, {}))!.find((x) => x.id === p.id)!;
   expect(r.commuteSource).toBe("estimate");
 });
+
+test("sort by commute puts the shortest first and unknown times last", async () => {
+  const { commute } = await import("@/db/schema");
+  const last = (await searchPgs(infosys, {}))!.at(-1)!;
+  await (await getDb()).insert(commute).values({ pgId: last.id, techParkId: infosys, slot: "am", minutes: 5, source: "estimate" });
+  const r = (await searchPgs(infosys, { sort: "commute" }))!;
+  expect(r[0].id).toBe(last.id);
+  expect(r.map((x) => x.amMinutes)).toEqual([5, 20, null, null, null, null, null]);
+});
+
+test("sort by rent puts the cheapest first, and results carry coordinates", async () => {
+  const r = (await searchPgs(infosys, { sort: "rent" }))!;
+  expect(r.map((x) => x.rent)).toEqual([...r.map((x) => x.rent)].sort((a, b) => a - b));
+  expect(typeof r[0].lat).toBe("number");
+});
+
+test("sort is parsed and junk sort is dropped", () => {
+  expect(filtersSchema.parse({ sort: "rent" }).sort).toBe("rent");
+  expect(filtersSchema.parse({ sort: "price" }).sort).toBeUndefined();
+});

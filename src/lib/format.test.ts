@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ratingText, rupees, verifiedText } from "./format";
+import { ratingText, rupees, shortRupees, verifiedText } from "./format";
 
 const now = new Date("2026-12-21T12:00:00Z");
 test("verified text", () => {
@@ -15,3 +15,8 @@ test("rating text", () => {
   expect(ratingText({ kind: "none", value: null }, 0, null)).toBe("No reviews yet");
 });
 test("rupees", () => expect(rupees(8500)).toBe("₹8,500"));
+test("short rupees for map pins", () => {
+  expect(shortRupees(8500)).toBe("₹8.5k");
+  expect(shortRupees(12000)).toBe("₹12k");
+  expect(shortRupees(7250)).toBe("₹7.3k");
+});

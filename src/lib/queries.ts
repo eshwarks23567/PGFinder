@@ -6,7 +6,7 @@ import { haversineKm, PARK_RADIUS_KM, type Source } from "./commute";
 import { rankPgs, type Candidate, type Ranked } from "./rank";
 
 export type Park = typeof techPark.$inferSelect;
-export type Filters = { maxRent?: number; gender?: "male" | "female"; sharing?: 1 | 2 | 3 | 4 };
+export type Filters = { maxRent?: number; gender?: "male" | "female"; sharing?: 1 | 2 | 3 | 4; sort?: "commute" | "rent" };
 
 const opt = <T extends z.ZodTypeAny>(s: T) => s.optional().catch(undefined);
 export const filtersSchema = z
@@ -14,6 +14,7 @@ export const filtersSchema = z
     max_rent: opt(z.coerce.number().int().positive()),
     gender: opt(z.enum(["male", "female"])),
     sharing: opt(z.coerce.number().int().min(1).max(4)),
+    sort: opt(z.enum(["commute", "rent"])),
   })
   .transform(({ max_rent, ...f }) => ({ ...f, maxRent: max_rent }) as Filters);
 
@@ -30,6 +31,8 @@ export type SearchResult = Ranked<Candidate> & {
   onlineCount: number | null;
   commuteSource: Source | null;
   matchingSharing: number;
+  lat: number;
+  lng: number;
 };
 
 /** Live parks first. pgCount = verified PGs in range, the same set searchPgs starts from. */
@@ -87,7 +90,7 @@ export async function searchPgs(parkId: number, f: Filters): Promise<SearchResul
     const c = commutes.filter((x) => x.pgId === p.id);
     const am = c.find((x) => x.slot === "am"), pm = c.find((x) => x.slot === "pm");
     rows.push({
-      id: p.id, name: p.name, address: p.address, gender: p.gender,
+      id: p.id, name: p.name, address: p.address, gender: p.gender, lat: p.lat, lng: p.lng,
       rent: cheapest.rent, matchingSharing: cheapest.sharing,
       amMinutes: am?.minutes ?? null, pmMinutes: pm?.minutes ?? null,
       // The weakest source wins, so a card is never shown as traffic-based when one slot is a guess.
@@ -96,7 +99,11 @@ export async function searchPgs(parkId: number, f: Filters): Promise<SearchResul
       onlineRating: p.onlineRating, onlineCount: p.onlineCount, verifiedAt: p.verifiedAt,
     });
   }
-  return rankPgs(rows, f.maxRent);
+  const ranked = rankPgs(rows, f.maxRent);
+  // Stable sorts keep the best-match order among ties.
+  if (f.sort === "rent") ranked.sort((a, b) => a.rent - b.rent);
+  if (f.sort === "commute") ranked.sort((a, b) => (a.amMinutes ?? Infinity) - (b.amMinutes ?? Infinity));
+  return ranked;
 }
 
 export async function getPg(id: number) {

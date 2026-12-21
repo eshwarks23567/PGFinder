@@ -1,6 +1,8 @@
 import type { RatingLabel } from "./rank";
 
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+/** Map pin label: 8500 → ₹8.5k. */
+export const shortRupees = (n: number) => `₹${Number((n / 1000).toFixed(1))}k`;
 
 export function verifiedText(at: Date | null, now = new Date()): string {
   if (!at) return "Not verified yet";
