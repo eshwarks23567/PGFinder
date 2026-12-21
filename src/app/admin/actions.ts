@@ -1,0 +1,82 @@
+"use server";
+import { and, eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/auth";
+import { getDb } from "@/db";
+import { pg, photo } from "@/db/schema";
+import { markVerified, pgFormValues, pgInput, savePg } from "@/lib/admin";
+import { refreshCommutes } from "@/lib/commute";
+import { findPlace } from "@/lib/google";
+import { moderateReview } from "@/lib/reviews";
+
+// Every action re-checks admin: server actions are reachable by anyone who knows their id.
+const back = (id: number | string, params: Record<string, string>) =>
+  redirect(`/admin/pg/${id}?${new URLSearchParams(params)}`);
+const idOf = (fd: FormData) => Number(fd.get("id")) || 0;
+
+export async function savePgAction(fd: FormData) {
+  await requireAdmin();
+  const raw = String(fd.get("id"));
+  const parsed = pgInput.safeParse(pgFormValues(fd));
+  if (!parsed.success) {
+    const i = parsed.error.issues[0];
+    back(raw, { error: `${i.path.join(".") || "Form"}: ${i.message}` });
+    return;
+  }
+  const id = await savePg(raw === "new" ? null : Number(raw), parsed.data);
+  await refreshCommutes({ pgId: id, force: true });
+  revalidatePath("/", "layout");
+  back(id, { saved: "1" });
+}
+
+export async function markVerifiedAction(fd: FormData) {
+  await requireAdmin();
+  await markVerified(idOf(fd));
+  back(idOf(fd), { saved: "verified" });
+}
+
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export async function addPhotosAction(fd: FormData) {
+  await requireAdmin();
+  const id = idOf(fd);
+  const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  const bad = files.find((f) => !PHOTO_TYPES.includes(f.type) || f.size > 1024 * 1024);
+  if (bad) return back(id, { error: `${bad.name}: photos must be JPG, PNG or WebP, up to 1 MB each.` });
+  const db = await getDb();
+  for (const f of files) await db.insert(photo).values({ pgId: id, mime: f.type, data: new Uint8Array(await f.arrayBuffer()) });
+  back(id, { saved: "photos" });
+}
+
+export async function deletePhotoAction(fd: FormData) {
+  await requireAdmin();
+  const db = await getDb();
+  await db.delete(photo).where(and(eq(photo.id, Number(fd.get("photoId")) || 0), eq(photo.pgId, idOf(fd))));
+  back(idOf(fd), { saved: "photos" });
+}
+
+export async function findOnGoogleAction(fd: FormData) {
+  await requireAdmin();
+  const id = idOf(fd);
+  const db = await getDb();
+  const [p] = await db.select().from(pg).where(eq(pg.id, id));
+  const found = p && (await findPlace(`${p.name}, ${p.address}`, p));
+  if (!found) return back(id, { error: "No Google Maps place found for this name and address." });
+  await db.update(pg).set({ googlePlaceId: found.id }).where(eq(pg.id, id));
+  back(id, { google: `${found.name}, ${found.address}` });
+}
+
+export async function clearGoogleAction(fd: FormData) {
+  await requireAdmin();
+  const db = await getDb();
+  await db.update(pg).set({ googlePlaceId: null }).where(eq(pg.id, idOf(fd)));
+  back(idOf(fd), { saved: "1" });
+}
+
+export async function moderateAction(fd: FormData) {
+  await requireAdmin();
+  const decision = fd.get("decision");
+  if (decision !== "approved" && decision !== "rejected") return;
+  await moderateReview(Number(fd.get("reviewId")) || 0, decision);
+  revalidatePath("/admin/reviews");
+}
