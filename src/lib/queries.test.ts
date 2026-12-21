@@ -70,3 +70,15 @@ test("unverified PGs are not listed", async () => {
   expect(r.map((x) => x.name)).not.toContain("Sample PG 6");
   expect(r.every((x) => x.verifiedAt !== null)).toBe(true);
 });
+
+test("a card is marked estimated when either slot is estimated", async () => {
+  const { commute, pg } = await import("@/db/schema");
+  const db = await getDb();
+  const [p] = await db.select().from(pg).where(eq(pg.name, "Sample PG 1"));
+  await db.insert(commute).values([
+    { pgId: p.id, techParkId: infosys, slot: "am", minutes: 20, source: "tomtom" },
+    { pgId: p.id, techParkId: infosys, slot: "pm", minutes: 25, source: "estimate" },
+  ]);
+  const r = (await searchPgs(infosys, {}))!.find((x) => x.id === p.id)!;
+  expect(r.commuteSource).toBe("estimate");
+});

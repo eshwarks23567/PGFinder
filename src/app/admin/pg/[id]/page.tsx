@@ -94,7 +94,7 @@ export default async function EditPg({ params, searchParams }: PageProps<"/admin
           </div>
           <form action={addPhotosAction} className="stack" style={{ marginTop: "1rem" }}>
             <input type="hidden" name="id" value={p.id} />
-            <label>Add photos (JPG, PNG or WebP, up to 1 MB each)<input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp" /></label>
+            <label>Add photos (JPG, PNG or WebP, up to 1 MB each and 3 MB per upload)<input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp" /></label>
             <button className="btn secondary" type="submit">Upload photos</button>
           </form>
 

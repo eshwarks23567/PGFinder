@@ -93,7 +93,8 @@ export async function searchPgs(parkId: number, f: Filters): Promise<SearchResul
       id: p.id, name: p.name, address: p.address, gender: p.gender,
       rent: cheapest.rent, matchingSharing: cheapest.sharing,
       amMinutes: am?.minutes ?? null, pmMinutes: pm?.minutes ?? null,
-      commuteSource: am?.source ?? pm?.source ?? null,
+      // The weakest source wins, so a card is never shown as traffic-based when one slot is a guess.
+      commuteSource: c.find((x) => x.source !== "tomtom")?.source ?? c[0]?.source ?? null,
       verifiedAvg: stats.get(p.id)?.avg ?? null, reviewCount: stats.get(p.id)?.count ?? 0,
       onlineRating: p.onlineRating, onlineCount: p.onlineCount, verifiedAt: p.verifiedAt,
     });
