@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WaitlistForm } from "@/components/WaitlistForm";
 import { listParks } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export default async function Home() {
               </li>
             ))}
           </ul>
+          <WaitlistForm parks={soon.map((p) => ({ id: p.id, name: p.name }))} />
         </section>
       )}
     </>
