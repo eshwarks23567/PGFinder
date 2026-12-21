@@ -13,6 +13,7 @@ async function connect(): Promise<Db> {
     // prepare:false: Supabase's pooled (transaction-mode) URL rejects prepared statements
     return drizzle(postgres(process.env.DATABASE_URL, { prepare: false }), { schema }) as unknown as Db;
   }
+  if (process.env.VERCEL) throw new Error("DATABASE_URL is not set. Add your Supabase connection string in Vercel project settings.");
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
