@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { Meter } from "@/components/Meter";
+import { PgMap } from "@/components/PgMap";
 import { getDb } from "@/db";
 import { visit } from "@/db/schema";
+import { toggleParam } from "@/lib/chips";
 import { PARK_RADIUS_KM } from "@/lib/commute";
-import { genderText, ratingText, rupees, verifiedText } from "@/lib/format";
+import { genderText, ratingText, rupees, shortRupees, verifiedText } from "@/lib/format";
 import { filtersSchema, getPark, searchPgs } from "@/lib/queries";
 
 async function recordVisit() {
@@ -15,13 +17,35 @@ async function recordVisit() {
   await db.insert(visit).values({ day: new Date().toISOString().slice(0, 10), visitorId: vid }).onConflictDoNothing();
 }
 
+const BUDGETS = [8000, 10000, 12000];
+const FILTER_CHIPS = [
+  ...BUDGETS.map((b) => ({ key: "max_rent", value: String(b), label: `Under ₹${b / 1000}k` })),
+  { key: "gender", value: "female", label: "Women" },
+  { key: "gender", value: "male", label: "Men" },
+  { key: "sharing", value: "1", label: "Single room" },
+  { key: "sharing", value: "2", label: "2 sharing" },
+];
+const SORT_CHIPS = [
+  { value: "", label: "Best match" },
+  { value: "commute", label: "Shortest commute" },
+  { value: "rent", label: "Lowest rent" },
+];
+
 export default async function ParkPage({ params, searchParams }: PageProps<"/park/[id]">) {
   const park = await getPark(Number((await params).id) || 0);
   if (!park || park.status !== "live") notFound();
-  const f = filtersSchema.parse(await searchParams);
+  const sp = await searchParams;
+  const f = filtersSchema.parse(sp);
+  const mapView = sp.view === "map";
   const results = (await searchPgs(park.id, f)) ?? [];
   await recordVisit();
-  const filtered = Object.values(f).some((v) => v !== undefined);
+
+  // The current choices as URL values, built from the parsed filters so junk params never travel on.
+  const current = { max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), sort: f.sort };
+  const href = (key: string, value: string) => `/park/${park.id}${toggleParam(current, key, value)}`;
+  const filtered = f.maxRent !== undefined || f.gender !== undefined || f.sharing !== undefined;
+  // Open "More filters" when it holds a choice no chip shows.
+  const customChoice = (f.maxRent !== undefined && !BUDGETS.includes(f.maxRent)) || (f.sharing ?? 0) > 2;
   const sources = results.flatMap((r) => r.commuteSource ?? []);
   // Said once above the list when every time is a guess; per row only when guesses sit among traffic-based times.
   const allEstimated = sources.length > 0 && sources.every((s) => s !== "tomtom");
@@ -30,32 +54,43 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
     <>
       <section className="hero">
         <h1>PGs near {park.name}</h1>
-        <p className="lede">Ranked by commute, rent against your budget, and resident ratings.</p>
-        <form className="filters" method="get">
-          <label className="budget">
-            Monthly budget (₹)
-            <input name="max_rent" type="number" inputMode="numeric" min={1000} step={500} placeholder="e.g. 10000" defaultValue={f.maxRent ?? ""} />
-          </label>
-          <label className="for">
-            For
-            <select name="gender" defaultValue={f.gender ?? ""}>
-              <option value="">Anyone</option>
-              <option value="male">Men</option>
-              <option value="female">Women</option>
-            </select>
-          </label>
-          <label className="sharing">
-            Sharing
-            <select name="sharing" defaultValue={f.sharing ?? ""}>
-              <option value="">Any</option>
-              <option value="1">Single room</option>
-              <option value="2">2 sharing</option>
-              <option value="3">3 sharing</option>
-              <option value="4">4 sharing</option>
-            </select>
-          </label>
-          <button className="btn" type="submit">Show PGs</button>
-        </form>
+        <nav className="chips" aria-label="Filters">
+          {FILTER_CHIPS.map((c) => (
+            <Link key={c.label} className="chip" href={href(c.key, c.value)} scroll={false}
+              aria-current={current[c.key as keyof typeof current] === c.value ? "true" : undefined}>
+              {c.label}
+            </Link>
+          ))}
+        </nav>
+        <details className="more" open={customChoice}>
+          <summary>More filters</summary>
+          <form className="filters" method="get">
+            {f.sort && <input type="hidden" name="sort" value={f.sort} />}
+            <label className="budget">
+              Monthly budget (₹)
+              <input name="max_rent" type="number" inputMode="numeric" min={1000} step={500} placeholder="e.g. 9000" defaultValue={f.maxRent ?? ""} />
+            </label>
+            <label className="for">
+              For
+              <select name="gender" defaultValue={f.gender ?? ""}>
+                <option value="">Anyone</option>
+                <option value="male">Men</option>
+                <option value="female">Women</option>
+              </select>
+            </label>
+            <label className="sharing">
+              Sharing
+              <select name="sharing" defaultValue={f.sharing ?? ""}>
+                <option value="">Any</option>
+                <option value="1">Single room</option>
+                <option value="2">2 sharing</option>
+                <option value="3">3 sharing</option>
+                <option value="4">4 sharing</option>
+              </select>
+            </label>
+            <button className="btn" type="submit">Show PGs</button>
+          </form>
+        </details>
       </section>
 
       {results.length === 0 ? (
@@ -70,30 +105,62 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
         </div>
       ) : (
         <>
-          <p className="list-note">
-            {results.length} {results.length === 1 ? "PG" : "PGs"} within {PARK_RADIUS_KM} km
-            {allEstimated && <>. Commute times are estimates from distance until live traffic data is connected</>}
-          </p>
-          <ol className="results">
-            {results.map((r) => (
-              <li key={r.id}>
-                <Link className="result" href={`/pg/${r.id}?park=${park.id}`}>
-                  <Meter minutes={r.amMinutes} />
-                  <div>
-                    <h3>{r.name}</h3>
-                    <p className="muted small">{r.address}</p>
-                    <p>
-                      <span className="rent">{rupees(r.rent)}</span> a month, {r.matchingSharing === 1 ? "single room" : `${r.matchingSharing} sharing`}
-                      {r.pmMinutes !== null && <>. {r.pmMinutes} min back at 6 pm</>}
-                      {!allEstimated && r.commuteSource && r.commuteSource !== "tomtom" && <> <span className="tag">estimated</span></>}
-                    </p>
-                    <p className="small">{ratingText(r.ratingLabel, r.reviewCount, r.onlineCount)}</p>
-                    <p className="small muted">{genderText[r.gender]}. {verifiedText(r.verifiedAt)}</p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ol>
+          <div className="list-head">
+            <p className="list-note">
+              {results.length} {results.length === 1 ? "PG" : "PGs"} within {PARK_RADIUS_KM} km
+              {allEstimated && <>. Commute times are estimates from distance until live traffic data is connected</>}
+            </p>
+            {!mapView && (
+              <nav className="chips sort" aria-label="Sort">
+                {SORT_CHIPS.map((c) => (
+                  <Link key={c.label} className="chip" href={href("sort", c.value)} scroll={false}
+                    aria-current={(f.sort ?? "") === c.value ? "true" : undefined}>
+                    {c.label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+          </div>
+
+          {mapView ? (
+            <PgMap tall park={{ lat: park.lat, lng: park.lng, label: park.name }} pins={results.map((r) => ({
+              lat: r.lat, lng: r.lng, label: r.name, price: shortRupees(r.rent), href: `/pg/${r.id}?park=${park.id}`,
+              detail: `${r.amMinutes !== null ? `${r.amMinutes} min at 9 am · ` : ""}${rupees(r.rent)} a month`,
+            }))} />
+          ) : (
+            <ol className="results">
+              {results.map((r) => (
+                <li key={r.id}>
+                  <Link className="result" href={`/pg/${r.id}?park=${park.id}`}>
+                    <Meter minutes={r.amMinutes} />
+                    <div>
+                      <div className="result-top">
+                        <h3>{r.name}</h3>
+                        {r.ratingLabel.value !== null && (
+                          <span className="stars">
+                            <span aria-hidden="true">{r.ratingLabel.value.toFixed(1)}★{r.ratingLabel.kind === "google" && " Google"}</span>
+                            <span className="sr-only">{ratingText(r.ratingLabel, r.reviewCount, r.onlineCount)}</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="muted small">{r.address}</p>
+                      <p><span className="rent">{rupees(r.rent)}</span> a month · {r.matchingSharing === 1 ? "single room" : `${r.matchingSharing} sharing`}</p>
+                      {(r.pmMinutes !== null || (!allEstimated && r.commuteSource && r.commuteSource !== "tomtom")) && (
+                        <p className="small">
+                          {r.pmMinutes !== null && <>{r.pmMinutes} min back at 6 pm</>}
+                          {!allEstimated && r.commuteSource && r.commuteSource !== "tomtom" && <> <span className="tag">estimated</span></>}
+                        </p>
+                      )}
+                      <p className="small muted">{genderText[r.gender]}. {verifiedText(r.verifiedAt)}</p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+          <Link className="view-toggle no-print" href={href("view", mapView ? "" : "map")} scroll={false}>
+            {mapView ? "List" : "Map"}
+          </Link>
         </>
       )}
     </>

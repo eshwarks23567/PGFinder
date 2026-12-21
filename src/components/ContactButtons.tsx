@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
+import { rupees } from "@/lib/format";
 
-export function ContactButtons({ pgId, ownerListed }: { pgId: number; ownerListed: boolean }) {
+export function ContactButtons({ pgId, ownerListed, fromRent }: { pgId: number; ownerListed: boolean; fromRent: number | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,6 +21,7 @@ export function ContactButtons({ pgId, ownerListed }: { pgId: number; ownerListe
   return (
     <div className="contact-bar no-print">
       <div className="wrap">
+        {fromRent !== null && <p className="from"><b>From {rupees(fromRent)}</b> a month</p>}
         <button className="btn" disabled={busy} onClick={() => contact("call")}>Call</button>
         <button className="btn secondary" disabled={busy} onClick={() => contact("whatsapp")}>WhatsApp</button>
         {error ? <p className="note error" role="alert">{error}</p>

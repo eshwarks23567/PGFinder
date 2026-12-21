@@ -28,6 +28,8 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
   const allEstimated = commuteList.length > 0 && commuteList.every(([, c]) => c.estimated);
   const fromRent = rooms.length ? Math.min(...rooms.map((r) => r.rent)) : null;
   const hasOnline = pg.onlineRating !== null || pg.onlineSummary;
+  const scores = [["Food", averages.food], ["Cleanliness", averages.cleanliness], ["Safety", averages.safety]] as const;
+  const overall = averages.count ? scores.reduce((s, [, v]) => s + v!, 0) / 3 : null;
 
   return (
     <>
@@ -41,8 +43,18 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
       <section className="pg-head">
         <h1>{pg.name}</h1>
         <p className="muted">{pg.address}</p>
-        {fromRent !== null && <p className="price">From <b>{rupees(fromRent)}</b> a month</p>}
-        <p className="small">{genderText[pg.gender]}. {verifiedText(pg.verifiedAt)}</p>
+        {overall !== null ? (
+          <p className="rating-line"><a href="#reviews">{overall.toFixed(1)}★ · {averages.count} verified {averages.count === 1 ? "review" : "reviews"}</a></p>
+        ) : pg.onlineRating !== null && (
+          <p className="rating-line"><a href="#online">Google rating {pg.onlineRating.toFixed(1)}★</a></p>
+        )}
+        <p className="small muted">{verifiedText(pg.verifiedAt)}</p>
+        <dl className="key-facts">
+          <div><dt>For</dt><dd>{genderText[pg.gender]}</dd></div>
+          <div><dt>Deposit</dt><dd>{rupees(pg.deposit)}</dd></div>
+          <div><dt>Notice</dt><dd>{pg.noticeDays} days</dd></div>
+          {pg.food && <div className="wide"><dt>Food</dt><dd>{pg.food}</dd></div>}
+        </dl>
       </section>
 
       <h2>Commute</h2>
@@ -78,24 +90,25 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
         </tbody>
       </table>
 
-      <h2>Terms and rules</h2>
-      <dl className="facts">
-        <dt>Deposit</dt><dd>{rupees(pg.deposit)}</dd>
-        <dt>Notice period</dt><dd>{pg.noticeDays} days</dd>
-        {pg.food && <><dt>Food</dt><dd>{pg.food}</dd></>}
-        {pg.rules && <><dt>Rules</dt><dd>{pg.rules}</dd></>}
-      </dl>
+      {pg.rules && <><h2>House rules</h2><p>{pg.rules}</p></>}
 
       <h2>Location</h2>
-      <PgMap pg={{ lat: pg.lat, lng: pg.lng, label: pg.name }} park={park ? { lat: park.lat, lng: park.lng, label: park.name } : undefined} />
+      <PgMap pins={[{ lat: pg.lat, lng: pg.lng, label: pg.name }]} park={park ? { lat: park.lat, lng: park.lng, label: park.name } : undefined} />
       <p className="small"><a href={mapsLink(pg)} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
 
-      <h2>Resident reviews</h2>
+      <h2 id="reviews">Resident reviews</h2>
       {averages.count > 0 ? (
-        <p className="small">
-          From {averages.count} verified {averages.count === 1 ? "resident" : "residents"}: food {averages.food!.toFixed(1)},
-          cleanliness {averages.cleanliness!.toFixed(1)}, safety {averages.safety!.toFixed(1)} out of 5
-        </p>
+        <>
+          <p className="small muted">Averages out of 5 from {averages.count} verified {averages.count === 1 ? "resident" : "residents"}</p>
+          <dl className="bars">
+            {scores.map(([label, v]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd><span className="bar" aria-hidden="true"><span style={{ width: `${(v! / 5) * 100}%` }} /></span>{v!.toFixed(1)}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
       ) : <p className="muted">No reviews yet.</p>}
       {reviews.map((r) => (
         <article className="review" key={r.id}>
@@ -110,7 +123,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
       <p><Link href={`/pg/${pg.id}/review`}>Lived here? Write a verified review</Link></p>
 
       {(hasOnline || (googleEnabled() && pg.googlePlaceId)) && (
-        <section className="online">
+        <section className="online" id="online">
           <h2>Online reputation (unverified)</h2>
           {pg.onlineRating !== null && (
             <p className="small">
@@ -123,7 +136,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
         </section>
       )}
 
-      <ContactButtons pgId={pg.id} ownerListed={pg.phonePublic} />
+      <ContactButtons pgId={pg.id} ownerListed={pg.phonePublic} fromRent={fromRent} />
     </>
   );
 }
