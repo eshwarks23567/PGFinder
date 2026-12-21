@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContactButtons } from "@/components/ContactButtons";
 import { GoogleReviews } from "@/components/GoogleReviews";
+import { Meter } from "@/components/Meter";
 import { PgMap } from "@/components/PgMap";
 import { genderText, rupees, verifiedText } from "@/lib/format";
 import { googleEnabled, mapsLink } from "@/lib/google";
@@ -24,10 +25,13 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
     byPark.set(c.parkId, e);
   }
   const commuteList = [...byPark.entries()].sort(([a], [b]) => (a === parkId ? -1 : b === parkId ? 1 : 0));
+  const allEstimated = commuteList.length > 0 && commuteList.every(([, c]) => c.estimated);
+  const fromRent = rooms.length ? Math.min(...rooms.map((r) => r.rent)) : null;
   const hasOnline = pg.onlineRating !== null || pg.onlineSummary;
 
   return (
     <>
+      {park?.status === "live" && <p className="back no-print"><Link href={`/park/${park.id}`}>Back to PGs near {park.name}</Link></p>}
       {photoIds.length > 0 && (
         <div className="photos">
           {/* eslint-disable-next-line @next/next/no-img-element -- plain img: next/image optimisation uses Vercel free-tier quota */}
@@ -37,20 +41,22 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
       <section className="pg-head">
         <h1>{pg.name}</h1>
         <p className="muted">{pg.address}</p>
+        {fromRent !== null && <p className="price">From <b>{rupees(fromRent)}</b> a month</p>}
         <p className="small">{genderText[pg.gender]}. {verifiedText(pg.verifiedAt)}</p>
       </section>
 
       <h2>Commute</h2>
-      {commuteList.length === 0 ? <p className="muted">Commute times are being worked out.</p> : (
+      {allEstimated && <p className="small muted">Estimates from distance until live traffic data is connected</p>}
+      {commuteList.length === 0 ? <p className="muted">Commute times are being worked out</p> : (
         <div className="stack">
           {commuteList.map(([id, c]) => (
             <div className="commute-row" key={id}>
-              <div className="meter"><span className="min">{c.am ?? "?"}</span><span className="unit">min at 9 am</span></div>
+              <Meter minutes={c.am} />
               <div>
                 <b>{c.park}</b>
-                <p className="small" style={{ margin: 0 }}>
-                  {c.pm !== undefined && <>{c.pm} min back at 6 pm. </>}
-                  {c.estimated && <span className="tag">estimated</span>}
+                <p className="small">
+                  {c.pm !== undefined && <>{c.pm} min back at 6 pm</>}
+                  {!allEstimated && c.estimated && <> <span className="tag">estimated</span></>}
                 </p>
               </div>
             </div>
@@ -114,7 +120,6 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
           )}
           {pg.onlineSummary && <p>{pg.onlineSummary}</p>}
           {googleEnabled() && pg.googlePlaceId && <GoogleReviews pgId={pg.id} />}
-          <p className="small"><a href={mapsLink(pg)} target="_blank" rel="noopener noreferrer">See on Google Maps</a></p>
         </section>
       )}
 

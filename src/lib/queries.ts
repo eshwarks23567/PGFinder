@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { commute, photo, pg, review, room, techPark, user } from "@/db/schema";
@@ -15,13 +15,7 @@ export const filtersSchema = z
     gender: opt(z.enum(["male", "female"])),
     sharing: opt(z.coerce.number().int().min(1).max(4)),
   })
-  .transform((f): Filters => {
-    const out: Filters = {};
-    if (f.max_rent !== undefined) out.maxRent = f.max_rent;
-    if (f.gender !== undefined) out.gender = f.gender;
-    if (f.sharing !== undefined) out.sharing = f.sharing as Filters["sharing"];
-    return out;
-  });
+  .transform(({ max_rent, ...f }) => ({ ...f, maxRent: max_rent }) as Filters);
 
 type PublicPg = Omit<typeof pg.$inferSelect, "ownerPhone">;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropping the field is the point
@@ -38,10 +32,13 @@ export type SearchResult = Ranked<Candidate> & {
   matchingSharing: number;
 };
 
-export async function listParks(): Promise<Park[]> {
+/** Live parks first. pgCount = verified PGs in range, the same set searchPgs starts from. */
+export async function listParks(): Promise<(Park & { pgCount: number })[]> {
   const db = await getDb();
   const parks = await db.select().from(techPark).orderBy(asc(techPark.name));
-  return [...parks.filter((p) => p.status === "live"), ...parks.filter((p) => p.status !== "live")];
+  const pgs = await db.select({ lat: pg.lat, lng: pg.lng }).from(pg).where(isNotNull(pg.verifiedAt));
+  const withCount = parks.map((p) => ({ ...p, pgCount: pgs.filter((x) => haversineKm(x, p) <= PARK_RADIUS_KM).length }));
+  return [...withCount.filter((p) => p.status === "live"), ...withCount.filter((p) => p.status !== "live")];
 }
 
 export async function getPark(id: number): Promise<Park | null> {

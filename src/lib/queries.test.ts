@@ -19,6 +19,12 @@ test("lists live parks before coming-soon ones", async () => {
   expect(parks.slice(4).every((p) => p.status === "coming_soon")).toBe(true);
 });
 
+test("each park counts the verified PGs in range", async () => {
+  const parks = await listParks();
+  expect(parks.find((p) => p.id === infosys)!.pgCount).toBe(7);
+  expect(parks.find((p) => p.id === whitefield)!.pgCount).toBe(0);
+});
+
 test("search returns all verified in-range PGs sorted by score", async () => {
   const r = (await searchPgs(infosys, {}))!;
   expect(r).toHaveLength(7);

@@ -27,13 +27,12 @@ export function WaitlistForm({ parks }: { parks: { id: number; name: string }[] 
   if (state === "done") return <p className="notice" role="status">You&apos;re on the list for {park}. We&apos;ll be in touch when it launches.</p>;
   return (
     <form className="stack" onSubmit={submit}>
-      <label>
-        Your tech park
-        <select name="park" required defaultValue="">
-          <option value="" disabled>Choose a park</option>
-          {parks.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </label>
+      <fieldset className="choices">
+        <legend className="sr-only">Your tech park</legend>
+        {parks.map((p) => (
+          <label key={p.id}><input type="radio" name="park" value={p.id} required />{p.name}</label>
+        ))}
+      </fieldset>
       <label>
         Email or mobile number
         <input name="contact" required autoComplete="email" />

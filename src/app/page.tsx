@@ -20,7 +20,7 @@ export default async function Home() {
             <li key={p.id}>
               <Link href={`/park/${p.id}`}>
                 {p.name}
-                <span className="count">{p.cluster}</span>
+                <span className="count">{p.pgCount === 0 ? "No PGs yet" : `${p.pgCount} ${p.pgCount === 1 ? "PG" : "PGs"}`}</span>
               </Link>
             </li>
           ))}
@@ -29,14 +29,7 @@ export default async function Home() {
       {soon.length > 0 && (
         <section>
           <h2>Coming soon</h2>
-          <p className="muted small">We&apos;re starting with Electronic City. Leave your email or phone and we&apos;ll tell you when your park is ready.</p>
-          <ul className="soon">
-            {soon.map((p) => (
-              <li key={p.id}>
-                <span className="name">{p.name}</span>
-              </li>
-            ))}
-          </ul>
+          <p className="muted small">We&apos;re starting with Electronic City. Pick your park and we&apos;ll tell you when it&apos;s ready.</p>
           <WaitlistForm parks={soon.map((p) => ({ id: p.id, name: p.name }))} />
         </section>
       )}
