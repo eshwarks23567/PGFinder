@@ -1,0 +1,104 @@
+import {
+  boolean, customType, date, doublePrecision, integer, pgTable, primaryKey, serial, text, timestamp, unique,
+} from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
+const now = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+
+export const techPark = pgTable("tech_park", {
+  id: serial().primaryKey(),
+  name: text().notNull(),
+  cluster: text().notNull(),
+  lat: doublePrecision().notNull(),
+  lng: doublePrecision().notNull(),
+  status: text({ enum: ["live", "coming_soon"] }).notNull(),
+});
+
+export const pg = pgTable("pg", {
+  id: serial().primaryKey(),
+  name: text().notNull(),
+  address: text().notNull(),
+  lat: doublePrecision().notNull(),
+  lng: doublePrecision().notNull(),
+  gender: text({ enum: ["male", "female", "any"] }).notNull(),
+  deposit: integer().notNull(),
+  noticeDays: integer().notNull(),
+  rules: text().notNull().default(""),
+  food: text().notNull().default(""),
+  ownerPhone: text().notNull(),
+  phonePublic: boolean().notNull().default(false),
+  verifiedAt: timestamp({ withTimezone: true }),
+  createdAt: now(),
+  googlePlaceId: text(),
+  onlineRating: doublePrecision(),
+  onlineCount: integer(),
+  onlineCheckedAt: timestamp({ withTimezone: true }),
+  onlineSummary: text(),
+});
+
+export const room = pgTable("room", {
+  id: serial().primaryKey(),
+  pgId: integer().notNull().references(() => pg.id, { onDelete: "cascade" }),
+  sharing: integer().notNull(),
+  rent: integer().notNull(),
+  vacancies: integer().notNull().default(0),
+});
+
+export const photo = pgTable("photo", {
+  id: serial().primaryKey(),
+  pgId: integer().notNull().references(() => pg.id, { onDelete: "cascade" }),
+  mime: text().notNull(),
+  data: bytea().notNull(),
+});
+
+export const commute = pgTable("commute", {
+  pgId: integer().notNull().references(() => pg.id, { onDelete: "cascade" }),
+  techParkId: integer().notNull().references(() => techPark.id, { onDelete: "cascade" }),
+  slot: text({ enum: ["am", "pm"] }).notNull(),
+  minutes: integer().notNull(),
+  source: text({ enum: ["tomtom", "ors", "estimate"] }).notNull(),
+  computedAt: now(),
+}, (t) => [primaryKey({ columns: [t.pgId, t.techParkId, t.slot] })]);
+
+export const user = pgTable("user", {
+  id: text().primaryKey(), // lowercased email
+  email: text().notNull(),
+  name: text().notNull().default(""),
+  createdAt: now(),
+});
+
+export const review = pgTable("review", {
+  id: serial().primaryKey(),
+  pgId: integer().notNull().references(() => pg.id, { onDelete: "cascade" }),
+  userId: text().notNull().references(() => user.id, { onDelete: "cascade" }),
+  food: integer().notNull(),
+  cleanliness: integer().notNull(),
+  safety: integer().notNull(),
+  depositReturned: boolean(),
+  text: text().notNull(),
+  status: text({ enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
+  proofMime: text(),
+  proof: bytea(),
+  createdAt: now(),
+}, (t) => [unique().on(t.pgId, t.userId)]);
+
+export const waitlist = pgTable("waitlist", {
+  id: serial().primaryKey(),
+  contact: text().notNull(),
+  techParkId: integer().notNull().references(() => techPark.id, { onDelete: "cascade" }),
+  consentedAt: now(),
+  ipHash: text().notNull(),
+}, (t) => [unique().on(t.contact, t.techParkId)]);
+
+export const lead = pgTable("lead", {
+  id: serial().primaryKey(),
+  pgId: integer().notNull().references(() => pg.id, { onDelete: "cascade" }),
+  channel: text({ enum: ["call", "whatsapp"] }).notNull(),
+  ipHash: text().notNull(),
+  createdAt: now(),
+});
+
+export const visit = pgTable("visit", {
+  day: date().notNull(),
+  visitorId: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.day, t.visitorId] })]);
