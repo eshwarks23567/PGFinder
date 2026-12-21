@@ -41,8 +41,10 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
   await recordVisit();
 
   // The current choices as URL values, built from the parsed filters so junk params never travel on.
-  const current = { max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), sort: f.sort };
+  const current = { view: mapView ? "map" : undefined, max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), sort: f.sort };
   const href = (key: string, value: string) => `/park/${park.id}${toggleParam(current, key, value)}`;
+  // Sort acts like radio buttons: tapping the selected one keeps it.
+  const sortHref = (value: string) => `/park/${park.id}${toggleParam({ ...current, sort: undefined }, "sort", value)}`;
   const filtered = f.maxRent !== undefined || f.gender !== undefined || f.sharing !== undefined;
   // Open "More filters" when it holds a choice no chip shows.
   const customChoice = (f.maxRent !== undefined && !BUDGETS.includes(f.maxRent)) || (f.sharing ?? 0) > 2;
@@ -66,6 +68,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
           <summary>More filters</summary>
           <form className="filters" method="get">
             {f.sort && <input type="hidden" name="sort" value={f.sort} />}
+            {mapView && <input type="hidden" name="view" value="map" />}
             <label className="budget">
               Monthly budget (₹)
               <input name="max_rent" type="number" inputMode="numeric" min={1000} step={500} placeholder="e.g. 9000" defaultValue={f.maxRent ?? ""} />
@@ -111,9 +114,10 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
               {allEstimated && <>. Commute times are estimates from distance until live traffic data is connected</>}
             </p>
             {!mapView && (
-              <nav className="chips sort" aria-label="Sort">
+              <nav className="chips sort" aria-labelledby="sort-label">
+                <span id="sort-label" className="chips-label">Sort</span>
                 {SORT_CHIPS.map((c) => (
-                  <Link key={c.label} className="chip" href={href("sort", c.value)} scroll={false}
+                  <Link key={c.label} className="chip" href={sortHref(c.value)} scroll={false}
                     aria-current={(f.sort ?? "") === c.value ? "true" : undefined}>
                     {c.label}
                   </Link>

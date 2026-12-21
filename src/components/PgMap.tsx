@@ -34,6 +34,9 @@ export function PgMap({ pins, park, tall }: { pins: Pin[]; park?: Point; tall?: 
       const bounds = new LngLatBounds([pins[0].lng, pins[0].lat], [pins[0].lng, pins[0].lat]);
       for (const p of pins) {
         const el = p.price ? Object.assign(document.createElement("button"), { className: "pin", textContent: p.price, type: "button" }) : undefined;
+        el?.setAttribute("aria-label", `${p.label}, ${p.price}`);
+        // A keyboard press fires Marker's own toggle and then a click that reaches the map and toggles back; stop the second.
+        el?.addEventListener("click", (e) => { if (e.detail === 0) e.stopPropagation(); });
         new Marker(el ? { element: el } : { color: "#2e6b47" })
           .setLngLat([p.lng, p.lat]).setPopup(new Popup({ offset: 16 }).setDOMContent(popupContent(p))).addTo(map);
         bounds.extend([p.lng, p.lat]);

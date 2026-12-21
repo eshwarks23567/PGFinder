@@ -44,9 +44,9 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
         <h1>{pg.name}</h1>
         <p className="muted">{pg.address}</p>
         {overall !== null ? (
-          <p className="rating-line"><a href="#reviews">{overall.toFixed(1)}★ · {averages.count} verified {averages.count === 1 ? "review" : "reviews"}</a></p>
+          <p className="rating-line"><a href="#reviews">{overall.toFixed(1)}<span aria-hidden="true">★</span><span className="sr-only"> out of 5</span> · {averages.count} verified {averages.count === 1 ? "review" : "reviews"}</a></p>
         ) : pg.onlineRating !== null && (
-          <p className="rating-line"><a href="#online">Google rating {pg.onlineRating.toFixed(1)}★</a></p>
+          <p className="rating-line"><a href="#online">Google rating {pg.onlineRating.toFixed(1)}<span aria-hidden="true">★</span><span className="sr-only"> out of 5</span></a></p>
         )}
         <p className="small muted">{verifiedText(pg.verifiedAt)}</p>
         <dl className="key-facts">

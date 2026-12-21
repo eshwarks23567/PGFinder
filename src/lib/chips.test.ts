@@ -11,8 +11,11 @@ test("removes the param when it is already selected", () => {
   expect(toggleParam({ max_rent: "8000", gender: "male" }, "max_rent", "8000")).toBe("?gender=male");
   expect(toggleParam({ gender: "male" }, "gender", "male")).toBe("");
 });
-test("drops the map view and empty values", () => {
-  expect(toggleParam({ view: "map", sharing: "", gender: undefined }, "sort", "commute")).toBe("?sort=commute");
+test("drops empty values", () => {
+  expect(toggleParam({ sharing: "", gender: undefined }, "sort", "commute")).toBe("?sort=commute");
+});
+test("filtering on the map stays on the map", () => {
+  expect(toggleParam({ view: "map", gender: "male" }, "gender", "female")).toBe("?view=map&gender=female");
 });
 test("an empty value clears the key", () => {
   expect(toggleParam({ sort: "rent", gender: "male" }, "sort", "")).toBe("?gender=male");
