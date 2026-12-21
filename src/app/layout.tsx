@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import Link from "next/link";
+import { currentUser } from "@/auth";
+import { isAdmin } from "@/lib/roles";
 import "./globals.css";
 
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo" });
@@ -11,14 +13,18 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#2e6b47" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const u = await currentUser();
   return (
     <html lang="en-IN" className={archivo.variable}>
       <body>
         <header className="site-head">
           <div className="wrap">
             <Link href="/" className="wordmark">PG <span>Finder</span></Link>
-            <nav aria-label="Account" />
+            <nav aria-label="Account">
+              {u && isAdmin(u.email) && <Link href="/admin">Admin</Link>}
+              {u ? <Link href="/me">My reviews</Link> : <Link href="/signin">Sign in</Link>}
+            </nav>
           </div>
         </header>
         <main className="wrap">{children}</main>
