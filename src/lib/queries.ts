@@ -71,7 +71,8 @@ export async function searchPgs(parkId: number, f: Filters): Promise<SearchResul
   if (!park || park.status !== "live") return null;
   const db = await getDb();
 
-  const pgs = (await db.select().from(pg)).filter((p) =>
+  // Spec anti-goal: no listing without a last-verified date. Unverified PGs stay reachable by link (QR posters).
+  const pgs = (await db.select().from(pg)).filter((p) => p.verifiedAt !== null &&
     haversineKm(p, park) <= PARK_RADIUS_KM && (!f.gender || p.gender === f.gender || p.gender === "any"));
   const ids = pgs.map((p) => p.id);
   if (!ids.length) return [];

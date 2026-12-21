@@ -19,16 +19,16 @@ test("lists live parks before coming-soon ones", async () => {
   expect(parks.slice(4).every((p) => p.status === "coming_soon")).toBe(true);
 });
 
-test("search returns all in-range PGs sorted by score", async () => {
+test("search returns all verified in-range PGs sorted by score", async () => {
   const r = (await searchPgs(infosys, {}))!;
-  expect(r).toHaveLength(8);
+  expect(r).toHaveLength(7);
   expect(r.map((x) => x.score)).toEqual([...r.map((x) => x.score)].sort((a, b) => b - a));
   expect(r[0]).not.toHaveProperty("ownerPhone");
 });
 
 test("female filter excludes male-only PGs", async () => {
   const r = (await searchPgs(infosys, { gender: "female" }))!;
-  expect(r.length).toBe(5);
+  expect(r.length).toBe(4);
   expect(r.every((x) => x.gender !== "male")).toBe(true);
 });
 
@@ -63,4 +63,10 @@ test("PG detail hides the owner's phone", async () => {
 
 test("unknown PG is null", async () => {
   expect(await getPg(99999)).toBeNull();
+});
+
+test("unverified PGs are not listed", async () => {
+  const r = (await searchPgs(infosys, {}))!;
+  expect(r.map((x) => x.name)).not.toContain("Sample PG 6");
+  expect(r.every((x) => x.verifiedAt !== null)).toBe(true);
 });

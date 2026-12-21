@@ -57,7 +57,7 @@ Photos and proof-of-stay files are stored in Postgres, so no separate file stora
 ## Running the pilot
 
 - **Add a PG**: `/admin` → *Add a PG*. Only tick "show number publicly" if the owner agreed. Otherwise Call/WhatsApp go to `ADMIN_PHONE`.
-- **Verify monthly**: press *Mark verified today* after each owner check; every listing shows its last-verified date.
+- **Verify monthly**: press *Mark verified today* after each owner check. Every listing shows its last-verified date, and a new PG stays out of search results until you verify it the first time.
 - **Online reputation**: enter the Google rating, review count and a short summary in your own words. Until a PG has verified reviews, its ranking uses this Google rating.
 - **Collect reviews**: print the QR poster for each PG (`/admin/pg/<id>/poster`). Residents scan it, sign in, and upload proof of stay.
 - **Moderate**: `/admin/reviews`. Approving or rejecting deletes the proof file.

@@ -62,11 +62,11 @@ export async function refreshCommutes(opts: { pgId?: number; force?: boolean } =
   const db = await getDb();
   const parks = await db.select().from(techPark).where(eq(techPark.status, "live"));
   const pgs = opts.pgId ? await db.select().from(pg).where(eq(pg.id, opts.pgId)) : await db.select().from(pg);
-  const fresh = new Set(
-    (await db.select().from(commute))
-      .filter((c) => Date.now() - c.computedAt.getTime() < 30 * DAY_MS)
-      .map((c) => `${c.pgId}:${c.techParkId}:${c.slot}`),
-  );
+  const rows = await db.select().from(commute);
+  const key = (c: { pgId: number; techParkId: number; slot: string }) => `${c.pgId}:${c.techParkId}:${c.slot}`;
+  const existing = new Set(rows.map(key));
+  const fresh = new Set(rows.filter((c) => Date.now() - c.computedAt.getTime() < 30 * DAY_MS).map(key));
+  const providerConfigured = Boolean(process.env.TOMTOM_KEY || process.env.ORS_KEY);
   let written = 0;
   for (const p of pgs) {
     for (const park of parks) {
@@ -76,11 +76,16 @@ export async function refreshCommutes(opts: { pgId?: number; force?: boolean } =
         const r = slot === "am"
           ? await travelMinutes(p, park, nextWeekdayAt(9))
           : await travelMinutes(park, p, nextWeekdayAt(18));
+        // An estimate while a provider is configured means the provider failed: keep any real row, and
+        // date a new estimate in the past so the next run retries it.
+        const failed = providerConfigured && r.source === "estimate";
+        if (failed && existing.has(`${p.id}:${park.id}:${slot}`)) continue;
+        const computedAt = failed ? new Date(0) : new Date();
         await db.insert(commute)
-          .values({ pgId: p.id, techParkId: park.id, slot, ...r })
+          .values({ pgId: p.id, techParkId: park.id, slot, ...r, computedAt })
           .onConflictDoUpdate({
             target: [commute.pgId, commute.techParkId, commute.slot],
-            set: { ...r, computedAt: new Date() },
+            set: { ...r, computedAt },
           });
         written++;
       }

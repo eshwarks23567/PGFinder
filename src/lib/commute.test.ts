@@ -53,3 +53,14 @@ test("refreshCommutes writes am+pm for every in-range pair once", async () => {
   expect(await refreshCommutes()).toBe(4 * 8 * 2);
   expect(await refreshCommutes()).toBe(0);
 });
+
+test("a provider outage keeps the existing traffic-based row", async () => {
+  const { commute } = await import("@/db/schema");
+  const db = await getDb();
+  await db.update(commute).set({ minutes: 42, source: "tomtom" });
+  vi.stubEnv("TOMTOM_KEY", "k"); vi.stubEnv("ORS_KEY", "");
+  vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("quota"))));
+  await refreshCommutes({ force: true });
+  const rows = await db.select().from(commute);
+  expect(rows.every((r) => r.source === "tomtom" && r.minutes === 42)).toBe(true);
+});
