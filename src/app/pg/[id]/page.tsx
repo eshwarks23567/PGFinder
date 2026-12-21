@@ -1,0 +1,124 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ContactButtons } from "@/components/ContactButtons";
+import { GoogleReviews } from "@/components/GoogleReviews";
+import { PgMap } from "@/components/PgMap";
+import { genderText, rupees, verifiedText } from "@/lib/format";
+import { googleEnabled, mapsLink } from "@/lib/google";
+import { getPark, getPg } from "@/lib/queries";
+
+const yesNo = (v: boolean | null) => (v === null ? "Not yet" : v ? "Yes" : "No");
+
+export default async function PgPage({ params, searchParams }: PageProps<"/pg/[id]">) {
+  const d = await getPg(Number((await params).id) || 0);
+  if (!d) notFound();
+  const { pg, rooms, photoIds, commutes, reviews, averages } = d;
+  const parkId = Number((await searchParams).park) || 0;
+  const park = parkId ? await getPark(parkId) : null;
+
+  const byPark = new Map<number, { park: string; am?: number; pm?: number; estimated: boolean }>();
+  for (const c of commutes) {
+    const e = byPark.get(c.parkId) ?? { park: c.park, estimated: false };
+    e[c.slot] = c.minutes;
+    e.estimated ||= c.source !== "tomtom";
+    byPark.set(c.parkId, e);
+  }
+  const commuteList = [...byPark.entries()].sort(([a], [b]) => (a === parkId ? -1 : b === parkId ? 1 : 0));
+  const hasOnline = pg.onlineRating !== null || pg.onlineSummary;
+
+  return (
+    <>
+      {photoIds.length > 0 && (
+        <div className="photos">
+          {/* eslint-disable-next-line @next/next/no-img-element -- plain img: next/image optimisation uses Vercel free-tier quota */}
+          {photoIds.map((id, i) => <img key={id} src={`/api/photos/${id}`} alt={`${pg.name}, photo ${i + 1}`} />)}
+        </div>
+      )}
+      <section className="pg-head">
+        <h1>{pg.name}</h1>
+        <p className="muted">{pg.address}</p>
+        <p className="small">{genderText[pg.gender]}. {verifiedText(pg.verifiedAt)}</p>
+      </section>
+
+      <h2>Commute</h2>
+      {commuteList.length === 0 ? <p className="muted">Commute times are being worked out.</p> : (
+        <div className="stack">
+          {commuteList.map(([id, c]) => (
+            <div className="commute-row" key={id}>
+              <div className="meter"><span className="min">{c.am ?? "?"}</span><span className="unit">min at 9 am</span></div>
+              <div>
+                <b>{c.park}</b>
+                <p className="small" style={{ margin: 0 }}>
+                  {c.pm !== undefined && <>{c.pm} min back at 6 pm. </>}
+                  {c.estimated && <span className="tag">estimated</span>}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <h2>Rooms</h2>
+      <table>
+        <thead><tr><th>Room</th><th className="num">Rent a month</th><th className="num">Beds free</th></tr></thead>
+        <tbody>
+          {rooms.map((r) => (
+            <tr key={r.id}>
+              <td>{r.sharing === 1 ? "Single" : `${r.sharing} sharing`}</td>
+              <td className="num">{rupees(r.rent)}</td>
+              <td className="num">{r.vacancies}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2>Terms and rules</h2>
+      <dl className="facts">
+        <dt>Deposit</dt><dd>{rupees(pg.deposit)}</dd>
+        <dt>Notice period</dt><dd>{pg.noticeDays} days</dd>
+        {pg.food && <><dt>Food</dt><dd>{pg.food}</dd></>}
+        {pg.rules && <><dt>Rules</dt><dd>{pg.rules}</dd></>}
+      </dl>
+
+      <h2>Location</h2>
+      <PgMap pg={{ lat: pg.lat, lng: pg.lng, label: pg.name }} park={park ? { lat: park.lat, lng: park.lng, label: park.name } : undefined} />
+      <p className="small"><a href={mapsLink(pg)} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>
+
+      <h2>Resident reviews</h2>
+      {averages.count > 0 ? (
+        <p className="small">
+          From {averages.count} verified {averages.count === 1 ? "resident" : "residents"}: food {averages.food!.toFixed(1)},
+          cleanliness {averages.cleanliness!.toFixed(1)}, safety {averages.safety!.toFixed(1)} out of 5
+        </p>
+      ) : <p className="muted">No reviews yet.</p>}
+      {reviews.map((r) => (
+        <article className="review" key={r.id}>
+          <b>{r.author}</b>
+          <div className="scores">
+            <span>Food {r.food}/5</span><span>Cleanliness {r.cleanliness}/5</span><span>Safety {r.safety}/5</span>
+            <span>Deposit returned: {yesNo(r.depositReturned)}</span>
+          </div>
+          <p>{r.text}</p>
+        </article>
+      ))}
+      <p><Link href={`/pg/${pg.id}/review`}>Lived here? Write a verified review</Link></p>
+
+      {(hasOnline || (googleEnabled() && pg.googlePlaceId)) && (
+        <section className="online">
+          <h2>Online reputation (unverified)</h2>
+          {pg.onlineRating !== null && (
+            <p className="small">
+              Google rating {pg.onlineRating.toFixed(1)}★{pg.onlineCount ? ` from ${pg.onlineCount} reviews` : ""}
+              {pg.onlineCheckedAt && <>, checked {pg.onlineCheckedAt.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</>}
+            </p>
+          )}
+          {pg.onlineSummary && <p>{pg.onlineSummary}</p>}
+          {googleEnabled() && pg.googlePlaceId && <GoogleReviews pgId={pg.id} />}
+          <p className="small"><a href={mapsLink(pg)} target="_blank" rel="noopener noreferrer">See on Google Maps</a></p>
+        </section>
+      )}
+
+      <ContactButtons pgId={pg.id} ownerListed={pg.phonePublic} />
+    </>
+  );
+}

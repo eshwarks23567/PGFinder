@@ -1,0 +1,17 @@
+import { expect, test } from "vitest";
+import { ratingText, rupees, verifiedText } from "./format";
+
+const now = new Date("2026-12-21T12:00:00Z");
+test("verified text", () => {
+  expect(verifiedText(null, now)).toBe("Not verified yet");
+  expect(verifiedText(new Date("2026-12-21T01:00:00Z"), now)).toBe("Verified today");
+  expect(verifiedText(new Date("2026-12-20T11:00:00Z"), now)).toBe("Verified 1 day ago");
+  expect(verifiedText(new Date("2026-12-09T12:00:00Z"), now)).toBe("Verified 12 days ago");
+});
+test("rating text", () => {
+  expect(ratingText({ kind: "verified", value: 4.333 }, 2, null)).toBe("4.3★ from 2 verified residents");
+  expect(ratingText({ kind: "verified", value: 5 }, 1, null)).toBe("5.0★ from 1 verified resident");
+  expect(ratingText({ kind: "google", value: 4.1 }, 0, 87)).toBe("Google rating 4.1★ (87)");
+  expect(ratingText({ kind: "none", value: null }, 0, null)).toBe("No reviews yet");
+});
+test("rupees", () => expect(rupees(8500)).toBe("₹8,500"));

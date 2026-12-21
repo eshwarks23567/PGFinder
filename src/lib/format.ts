@@ -1,0 +1,18 @@
+import type { RatingLabel } from "./rank";
+
+export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+export function verifiedText(at: Date | null, now = new Date()): string {
+  if (!at) return "Not verified yet";
+  const days = Math.floor((now.getTime() - at.getTime()) / 86_400_000);
+  if (days <= 0) return "Verified today";
+  return `Verified ${days} ${days === 1 ? "day" : "days"} ago`;
+}
+
+export function ratingText(r: RatingLabel, reviewCount: number, onlineCount: number | null): string {
+  if (r.kind === "verified") return `${r.value!.toFixed(1)}★ from ${reviewCount} verified ${reviewCount === 1 ? "resident" : "residents"}`;
+  if (r.kind === "google") return `Google rating ${r.value!.toFixed(1)}★${onlineCount ? ` (${onlineCount})` : ""}`;
+  return "No reviews yet";
+}
+
+export const genderText = { male: "Men", female: "Women", any: "Men and women" } as const;

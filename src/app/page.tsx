@@ -1,69 +1,43 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from "next/link";
+import { listParks } from "@/lib/queries";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const parks = await listParks();
+  const live = parks.filter((p) => p.status === "live");
+  const soon = parks.filter((p) => p.status === "coming_soon");
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <>
+      <section className="hero">
+        <h1>Where do you work?</h1>
+        <p className="lede">
+          Pick your tech park. We rank the PGs around it by real rush-hour commute, rent and what verified residents say.
+        </p>
+        <ul className="parks">
+          {live.map((p) => (
+            <li key={p.id}>
+              <Link href={`/park/${p.id}`}>
+                {p.name}
+                <span className="count">{p.cluster}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      {soon.length > 0 && (
+        <section>
+          <h2>Coming soon</h2>
+          <p className="muted small">We&apos;re starting with Electronic City. Leave your email or phone and we&apos;ll tell you when your park is ready.</p>
+          <ul className="soon">
+            {soon.map((p) => (
+              <li key={p.id}>
+                <span className="name">{p.name}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

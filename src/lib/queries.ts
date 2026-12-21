@@ -24,6 +24,7 @@ export const filtersSchema = z
   });
 
 type PublicPg = Omit<typeof pg.$inferSelect, "ownerPhone">;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropping the field is the point
 const withoutPhone = ({ ownerPhone: _, ...rest }: typeof pg.$inferSelect): PublicPg => rest;
 
 export type SearchResult = Ranked<Candidate> & {

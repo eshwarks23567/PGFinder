@@ -11,7 +11,8 @@
     "seed": "tsx scripts/seed.ts",
     "commute": "tsx scripts/commute.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "postinstall": "node -e \"require('fs').copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.mjs')\""
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
