@@ -1,0 +1,20 @@
+name: Refresh commute times
+on:
+  schedule:
+    - cron: "0 20 * * 0" # Sunday 20:00 UTC = Monday 01:30 IST
+  workflow_dispatch:
+jobs:
+  commute:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run commute
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TOMTOM_KEY: ${{ secrets.TOMTOM_KEY }}
+          ORS_KEY: ${{ secrets.ORS_KEY }}
