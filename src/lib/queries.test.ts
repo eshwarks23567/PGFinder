@@ -1,0 +1,66 @@
+import { beforeAll, expect, test } from "vitest";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { seed } from "@/db/seed";
+import { techPark } from "@/db/schema";
+import { filtersSchema, getPg, listParks, searchPgs } from "./queries";
+
+let infosys: number, whitefield: number;
+beforeAll(async () => {
+  const db = await getDb();
+  await seed(db);
+  infosys = (await db.select().from(techPark).where(eq(techPark.name, "Infosys Electronic City")))[0].id;
+  whitefield = (await db.select().from(techPark).where(eq(techPark.name, "ITPL Whitefield")))[0].id;
+});
+
+test("lists live parks before coming-soon ones", async () => {
+  const parks = await listParks();
+  expect(parks.slice(0, 4).every((p) => p.status === "live")).toBe(true);
+  expect(parks.slice(4).every((p) => p.status === "coming_soon")).toBe(true);
+});
+
+test("search returns all in-range PGs sorted by score", async () => {
+  const r = (await searchPgs(infosys, {}))!;
+  expect(r).toHaveLength(8);
+  expect(r.map((x) => x.score)).toEqual([...r.map((x) => x.score)].sort((a, b) => b - a));
+  expect(r[0]).not.toHaveProperty("ownerPhone");
+});
+
+test("female filter excludes male-only PGs", async () => {
+  const r = (await searchPgs(infosys, { gender: "female" }))!;
+  expect(r.length).toBe(5);
+  expect(r.every((x) => x.gender !== "male")).toBe(true);
+});
+
+test("rent is the cheapest room matching sharing", async () => {
+  const r = (await searchPgs(infosys, { sharing: 1 }))!;
+  expect(r.every((x) => x.matchingSharing === 1)).toBe(true);
+  expect(r.find((x) => x.name === "Sample PG 2")!.rent).toBe(14000);
+});
+
+test("budget below every room gives an empty list", async () => {
+  expect(await searchPgs(infosys, { maxRent: 1 })).toEqual([]);
+});
+
+test("coming-soon or unknown park gives null", async () => {
+  expect(await searchPgs(whitefield, {})).toBeNull();
+  expect(await searchPgs(99999, {})).toBeNull();
+});
+
+test("junk filter values are dropped", () => {
+  expect(filtersSchema.parse({ max_rent: "abc", gender: "x", sharing: "9" })).toEqual({});
+  expect(filtersSchema.parse({ max_rent: "9000", gender: "female", sharing: "2" }))
+    .toEqual({ maxRent: 9000, gender: "female", sharing: 2 });
+});
+
+test("PG detail hides the owner's phone", async () => {
+  const r = (await searchPgs(infosys, {}))!;
+  const d = await getPg(r[0].id);
+  expect(d).not.toBeNull();
+  expect(d!.pg).not.toHaveProperty("ownerPhone");
+  expect(d!.rooms.length).toBeGreaterThan(0);
+});
+
+test("unknown PG is null", async () => {
+  expect(await getPg(99999)).toBeNull();
+});
