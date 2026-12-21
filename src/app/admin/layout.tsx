@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/auth";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  await requireAdmin(); // hides the nav; each page also checks, since layouts don't guard child segments
   return (
     <>
       <nav className="admin-nav no-print" aria-label="Admin">

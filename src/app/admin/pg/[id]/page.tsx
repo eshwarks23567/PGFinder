@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/auth";
 import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,6 +11,7 @@ import {
 } from "../../actions";
 
 export default async function EditPg({ params, searchParams }: PageProps<"/admin/pg/[id]">) {
+  await requireAdmin();
   const raw = (await params).id;
   const q = await searchParams;
   const db = await getDb();

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/auth";
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
@@ -6,6 +7,7 @@ import { pg } from "@/db/schema";
 import { PrintButton } from "@/components/PrintButton";
 
 export default async function Poster({ params }: PageProps<"/admin/pg/[id]/poster">) {
+  await requireAdmin();
   const id = Number((await params).id) || 0;
   const [p] = await (await getDb()).select({ name: pg.name }).from(pg).where(eq(pg.id, id));
   if (!p) notFound();

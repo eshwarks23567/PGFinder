@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/auth";
 import { asc } from "drizzle-orm";
 import Link from "next/link";
 import { getDb } from "@/db";
@@ -6,6 +7,7 @@ import { metrics } from "@/lib/admin";
 import { verifiedText } from "@/lib/format";
 
 export default async function AdminHome() {
+  await requireAdmin();
   const m = await metrics();
   const pgs = await (await getDb()).select({ id: pg.id, name: pg.name, verifiedAt: pg.verifiedAt }).from(pg).orderBy(asc(pg.name));
   const stat = (label: string, value: string | number) => <div className="stat"><b>{value}</b><span className="small">{label}</span></div>;

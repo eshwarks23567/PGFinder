@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/auth";
 import Link from "next/link";
 import { pendingReviews } from "@/lib/admin";
 import { moderateAction } from "../actions";
@@ -5,6 +6,7 @@ import { moderateAction } from "../actions";
 export const dynamic = "force-dynamic";
 
 export default async function ReviewQueue() {
+  await requireAdmin();
   const queue = await pendingReviews();
   return (
     <>
