@@ -9,7 +9,7 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
 
 export const metadata: Metadata = {
   title: "PG Finder: PGs ranked by commute near Bengaluru tech parks",
-  description: "Pick your tech park and budget. See PGs ranked by real commute time and verified resident reviews.",
+  description: "Pick your tech park and budget. See PGs ranked by commute time, rent and verified resident reviews.",
 };
 export const viewport: Viewport = { themeColor: "#ffffff" };
 

@@ -14,7 +14,7 @@ export default async function Home() {
       <section className="hero">
         <Headline text="Where do you work?" />
         <p className="lede">
-          Pick your tech park. We rank the PGs around it by real rush-hour commute, rent and what verified residents say.
+          Pick your tech park. We rank the PGs around it by commute time, rent and what verified residents say.
         </p>
         <ul className="parks">
           {live.map((p, i) => (
