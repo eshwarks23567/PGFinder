@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
+import { Headline } from "@/components/Headline";
 import { Meter } from "@/components/Meter";
 import { PgMap } from "@/components/PgMap";
 import { getDb } from "@/db";
@@ -55,7 +56,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
   return (
     <>
       <section className="hero">
-        <h1>PGs near {park.name}</h1>
+        <Headline text={`PGs near ${park.name}`} />
         <nav className="chips" aria-label="Filters">
           {FILTER_CHIPS.map((c) => (
             <Link key={c.label} className="chip" href={href(c.key, c.value)} scroll={false}
@@ -133,8 +134,8 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
             }))} />
           ) : (
             <ol className="results">
-              {results.map((r) => (
-                <li key={r.id}>
+              {results.map((r, i) => (
+                <li key={r.id} style={{ "--i": i } as React.CSSProperties}>
                   <Link className="result" href={`/pg/${r.id}?park=${park.id}`}>
                     <Meter minutes={r.amMinutes} />
                     <div>

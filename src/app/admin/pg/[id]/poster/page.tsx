@@ -12,7 +12,7 @@ export default async function Poster({ params }: PageProps<"/admin/pg/[id]/poste
   const [p] = await (await getDb()).select({ name: pg.name }).from(pg).where(eq(pg.id, id));
   if (!p) notFound();
   const url = `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/pg/${id}/review`;
-  const qr = await QRCode.toDataURL(url, { width: 600, margin: 1, color: { dark: "#163326", light: "#ffffff" } });
+  const qr = await QRCode.toDataURL(url, { width: 600, margin: 1, color: { dark: "#0f1f17", light: "#ffffff" } });
   return (
     <section style={{ textAlign: "center", padding: "2rem 0" }}>
       <p className="no-print"><PrintButton /></p>

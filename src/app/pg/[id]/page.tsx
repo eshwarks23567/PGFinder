@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContactButtons } from "@/components/ContactButtons";
 import { GoogleReviews } from "@/components/GoogleReviews";
+import { Headline } from "@/components/Headline";
 import { Meter } from "@/components/Meter";
 import { PgMap } from "@/components/PgMap";
 import { genderText, rupees, verifiedText } from "@/lib/format";
@@ -41,7 +42,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
         </div>
       )}
       <section className="pg-head">
-        <h1>{pg.name}</h1>
+        <Headline text={pg.name} />
         <p className="muted">{pg.address}</p>
         {overall !== null ? (
           <p className="rating-line"><a href="#reviews">{overall.toFixed(1)}<span aria-hidden="true">★</span><span className="sr-only"> out of 5</span> · {averages.count} verified {averages.count === 1 ? "review" : "reviews"}</a></p>

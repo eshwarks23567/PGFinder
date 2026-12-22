@@ -37,12 +37,12 @@ export function PgMap({ pins, park, tall }: { pins: Pin[]; park?: Point; tall?: 
         el?.setAttribute("aria-label", `${p.label}, ${p.price}`);
         // A keyboard press fires Marker's own toggle and then a click that reaches the map and toggles back; stop the second.
         el?.addEventListener("click", (e) => { if (e.detail === 0) e.stopPropagation(); });
-        new Marker(el ? { element: el } : { color: "#2e6b47" })
+        new Marker(el ? { element: el } : { color: "#10855f" })
           .setLngLat([p.lng, p.lat]).setPopup(new Popup({ offset: 16 }).setDOMContent(popupContent(p))).addTo(map);
         bounds.extend([p.lng, p.lat]);
       }
       if (park) {
-        new Marker({ color: "#ffd23f" }).setLngLat([park.lng, park.lat]).setPopup(new Popup().setText(park.label)).addTo(map);
+        new Marker({ color: "#ffcf33" }).setLngLat([park.lng, park.lat]).setPopup(new Popup().setText(park.label)).addTo(map);
         bounds.extend([park.lng, park.lat]);
       }
       if (pins.length > 1 || park) map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 0 });

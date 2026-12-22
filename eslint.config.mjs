@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Copied from node_modules by postinstall
     "public/maplibre-gl-worker.mjs",
     ".superpowers/**",
+    // Vendored React Bits components, kept as published
+    "src/components/reactbits/**",
   ]),
 ]);
 

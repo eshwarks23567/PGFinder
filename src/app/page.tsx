@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Headline } from "@/components/Headline";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { listParks } from "@/lib/queries";
 
@@ -11,13 +12,13 @@ export default async function Home() {
   return (
     <>
       <section className="hero">
-        <h1>Where do you work?</h1>
+        <Headline text="Where do you work?" />
         <p className="lede">
           Pick your tech park. We rank the PGs around it by real rush-hour commute, rent and what verified residents say.
         </p>
         <ul className="parks">
-          {live.map((p) => (
-            <li key={p.id}>
+          {live.map((p, i) => (
+            <li key={p.id} style={{ "--i": i } as React.CSSProperties}>
               <Link href={`/park/${p.id}`}>
                 {p.name}
                 <span className="count">{p.pgCount === 0 ? "No PGs yet" : `${p.pgCount} ${p.pgCount === 1 ? "PG" : "PGs"}`}</span>
