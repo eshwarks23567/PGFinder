@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ratingText, rupees, shortRupees, verifiedText } from "./format";
+import { groupByCluster, ratingText, rupees, shortRupees, verifiedText } from "./format";
 
 const now = new Date("2026-12-21T12:00:00Z");
 test("verified text", () => {
@@ -19,4 +19,9 @@ test("short rupees for map pins", () => {
   expect(shortRupees(8500)).toBe("₹8.5k");
   expect(shortRupees(12000)).toBe("₹12k");
   expect(shortRupees(7250)).toBe("₹7.3k");
+});
+
+test("groups parks by area in first-seen order", () => {
+  const g = groupByCluster([{ cluster: "B", n: 1 }, { cluster: "A", n: 2 }, { cluster: "B", n: 3 }]);
+  expect(g).toEqual([["B", [{ cluster: "B", n: 1 }, { cluster: "B", n: 3 }]], ["A", [{ cluster: "A", n: 2 }]]]);
 });

@@ -18,3 +18,10 @@ export function ratingText(r: RatingLabel, reviewCount: number, onlineCount: num
 }
 
 export const genderText = { male: "Men", female: "Women", any: "Men and women" } as const;
+
+/** [area, parks] pairs in the order each area first appears. */
+export function groupByCluster<T extends { cluster: string }>(parks: T[]): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  for (const p of parks) groups.set(p.cluster, [...(groups.get(p.cluster) ?? []), p]);
+  return [...groups];
+}

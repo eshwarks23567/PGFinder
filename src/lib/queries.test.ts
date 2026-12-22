@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { techPark } from "@/db/schema";
-import { filtersSchema, getPg, groupByCluster, listParks, searchPgs } from "./queries";
+import { filtersSchema, getPg, listParks, searchPgs } from "./queries";
 
 let infosys: number, whitefield: number;
 beforeAll(async () => {
@@ -107,9 +107,4 @@ test("sort by rent puts the cheapest first, and results carry coordinates", asyn
 test("sort is parsed and junk sort is dropped", () => {
   expect(filtersSchema.parse({ sort: "rent" }).sort).toBe("rent");
   expect(filtersSchema.parse({ sort: "price" }).sort).toBeUndefined();
-});
-
-test("groups parks by area in first-seen order", () => {
-  const g = groupByCluster([{ cluster: "B", n: 1 }, { cluster: "A", n: 2 }, { cluster: "B", n: 3 }]);
-  expect(g).toEqual([["B", [{ cluster: "B", n: 1 }, { cluster: "B", n: 3 }]], ["A", [{ cluster: "A", n: 2 }]]]);
 });

@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
+import { DesktopMap } from "@/components/DesktopMap";
 import { Headline } from "@/components/Headline";
 import { Meter } from "@/components/Meter";
+import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
 import { getDb } from "@/db";
 import { visit } from "@/db/schema";
@@ -26,6 +29,8 @@ const FILTER_CHIPS = [
   { key: "sharing", value: "1", label: "Single room" },
   { key: "sharing", value: "2", label: "2 sharing" },
 ];
+// Chip and sort taps carry the "filter" type: cards fade in and out and slide to their new place; the page itself stays put.
+const ON_FILTER = { filter: "auto", default: "none" };
 const SORT_CHIPS = [
   { value: "", label: "Best match" },
   { value: "commute", label: "Shortest commute" },
@@ -53,13 +58,21 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
   // Said once above the list when every time is a guess; per row only when guesses sit among traffic-based times.
   const allEstimated = sources.length > 0 && sources.every((s) => s !== "tomtom");
 
+  const pins = results.map((r) => ({
+    lat: r.lat, lng: r.lng, label: r.name, price: shortRupees(r.rent), href: `/pg/${r.id}?park=${park.id}`,
+    detail: `${r.amMinutes !== null ? `${r.amMinutes} min at 9 am · ` : ""}${rupees(r.rent)} a month`,
+  }));
+  const parkPoint = { lat: park.lat, lng: park.lng, label: park.name };
+
   return (
-    <>
+    <PageTransition>
+    <div className="park-split">
+    <div className="park-main">
       <section className="hero">
         <Headline text={`PGs near ${park.name}`} />
         <nav className="chips" aria-label="Filters">
           {FILTER_CHIPS.map((c) => (
-            <Link key={c.label} className="chip" href={href(c.key, c.value)} scroll={false}
+            <Link key={c.label} className="chip" href={href(c.key, c.value)} scroll={false} transitionTypes={["filter"]}
               aria-current={current[c.key as keyof typeof current] === c.value ? "true" : undefined}>
               {c.label}
             </Link>
@@ -118,7 +131,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
               <nav className="chips sort" aria-labelledby="sort-label">
                 <span id="sort-label" className="chips-label">Sort</span>
                 {SORT_CHIPS.map((c) => (
-                  <Link key={c.label} className="chip" href={sortHref(c.value)} scroll={false}
+                  <Link key={c.label} className="chip" href={sortHref(c.value)} scroll={false} transitionTypes={["filter"]}
                     aria-current={(f.sort ?? "") === c.value ? "true" : undefined}>
                     {c.label}
                   </Link>
@@ -128,19 +141,18 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
           </div>
 
           {mapView ? (
-            <PgMap tall park={{ lat: park.lat, lng: park.lng, label: park.name }} pins={results.map((r) => ({
-              lat: r.lat, lng: r.lng, label: r.name, price: shortRupees(r.rent), href: `/pg/${r.id}?park=${park.id}`,
-              detail: `${r.amMinutes !== null ? `${r.amMinutes} min at 9 am · ` : ""}${rupees(r.rent)} a month`,
-            }))} />
+            <PgMap tall park={parkPoint} pins={pins} />
           ) : (
             <ol className="results">
               {results.map((r, i) => (
-                <li key={r.id} style={{ "--i": i } as React.CSSProperties}>
-                  <Link className="result" href={`/pg/${r.id}?park=${park.id}`}>
-                    <Meter minutes={r.amMinutes} />
+                <ViewTransition key={r.id} enter={ON_FILTER} exit={ON_FILTER} update={ON_FILTER} default="none">
+                <li style={{ "--i": i } as React.CSSProperties}>
+                  <Link className="result" href={`/pg/${r.id}?park=${park.id}`} transitionTypes={["nav-forward"]}>
+                    {/* Same names on the PG page: the meter and name morph into its header. */}
+                    <ViewTransition name={`meter-${r.id}`} share="morph" default="none"><Meter minutes={r.amMinutes} /></ViewTransition>
                     <div>
                       <div className="result-top">
-                        <h3>{r.name}</h3>
+                        <ViewTransition name={`pg-name-${r.id}`} share="morph" default="none"><h3>{r.name}</h3></ViewTransition>
                         {r.ratingLabel.value !== null && (
                           <span className="stars">
                             <span aria-hidden="true">{r.ratingLabel.value.toFixed(1)}★{r.ratingLabel.kind === "google" && " Google"}</span>
@@ -160,6 +172,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
                     </div>
                   </Link>
                 </li>
+                </ViewTransition>
               ))}
             </ol>
           )}
@@ -168,6 +181,9 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
           </Link>
         </>
       )}
-    </>
+    </div>
+    {!mapView && results.length > 0 && <DesktopMap park={parkPoint} pins={pins} />}
+    </div>
+    </PageTransition>
   );
 }

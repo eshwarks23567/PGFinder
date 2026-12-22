@@ -44,13 +44,6 @@ export async function listParks(): Promise<(Park & { pgCount: number })[]> {
   return [...withCount.filter((p) => p.status === "live"), ...withCount.filter((p) => p.status !== "live")];
 }
 
-/** [area, parks] pairs in the order each area first appears. */
-export function groupByCluster<T extends { cluster: string }>(parks: T[]): [string, T[]][] {
-  const groups = new Map<string, T[]>();
-  for (const p of parks) groups.set(p.cluster, [...(groups.get(p.cluster) ?? []), p]);
-  return [...groups];
-}
-
 export async function getPark(id: number): Promise<Park | null> {
   const db = await getDb();
   return (await db.select().from(techPark).where(eq(techPark.id, id)))[0] ?? null;

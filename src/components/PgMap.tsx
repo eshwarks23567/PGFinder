@@ -32,8 +32,9 @@ export function PgMap({ pins, park, tall }: { pins: Pin[]; park?: Point; tall?: 
         cooperativeGestures: true,
       });
       const bounds = new LngLatBounds([pins[0].lng, pins[0].lat], [pins[0].lng, pins[0].lat]);
-      for (const p of pins) {
+      for (const [i, p] of pins.entries()) {
         const el = p.price ? Object.assign(document.createElement("button"), { className: "pin", textContent: p.price, type: "button" }) : undefined;
+        el?.style.setProperty("--i", String(Math.min(i, 12))); // staggered drop-in
         el?.setAttribute("aria-label", `${p.label}, ${p.price}`);
         // A keyboard press fires Marker's own toggle and then a click that reaches the map and toggles back; stop the second.
         el?.addEventListener("click", (e) => { if (e.detail === 0) e.stopPropagation(); });

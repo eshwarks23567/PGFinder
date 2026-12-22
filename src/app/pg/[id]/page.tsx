@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import { ContactButtons } from "@/components/ContactButtons";
 import { GoogleReviews } from "@/components/GoogleReviews";
-import { Headline } from "@/components/Headline";
 import { Meter } from "@/components/Meter";
+import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
 import { genderText, rupees, verifiedText } from "@/lib/format";
 import { googleEnabled, mapsLink } from "@/lib/google";
@@ -33,16 +34,20 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
   const overall = averages.count ? scores.reduce((s, [, v]) => s + v!, 0) / 3 : null;
 
   return (
-    <>
-      {park?.status === "live" && <p className="back no-print"><Link href={`/park/${park.id}`}>Back to PGs near {park.name}</Link></p>}
+    <PageTransition>
+    <div>
+      {park?.status === "live" && <p className="back no-print"><Link href={`/park/${park.id}`} transitionTypes={["nav-back"]}>Back to PGs near {park.name}</Link></p>}
       {photoIds.length > 0 && (
         <div className="photos">
           {/* eslint-disable-next-line @next/next/no-img-element -- plain img: next/image optimisation uses Vercel free-tier quota */}
           {photoIds.map((id, i) => <img key={id} src={`/api/photos/${id}`} alt={`${pg.name}, photo ${i + 1}`} />)}
         </div>
       )}
+      <div className="pg-layout">
+      <div className="pg-main">
       <section className="pg-head">
-        <Headline text={pg.name} />
+        {/* Plain h1: it morphs from the tapped card's name instead of blurring in. */}
+        <ViewTransition name={`pg-name-${pg.id}`} share="morph" default="none"><h1>{pg.name}</h1></ViewTransition>
         <p className="muted">{pg.address}</p>
         {overall !== null ? (
           <p className="rating-line"><a href="#reviews">{overall.toFixed(1)}<span aria-hidden="true">★</span><span className="sr-only"> out of 5</span> · {averages.count} verified {averages.count === 1 ? "review" : "reviews"}</a></p>
@@ -64,7 +69,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
         <div className="stack">
           {commuteList.map(([id, c]) => (
             <div className="commute-row" key={id}>
-              <Meter minutes={c.am} />
+              {id === parkId ? <ViewTransition name={`meter-${pg.id}`} share="morph" default="none"><Meter minutes={c.am} /></ViewTransition> : <Meter minutes={c.am} />}
               <div>
                 <b>{c.park}</b>
                 <p className="small">
@@ -137,7 +142,12 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
         </section>
       )}
 
-      <ContactButtons pgId={pg.id} ownerListed={pg.phonePublic} fromRent={fromRent} />
-    </>
+      </div>
+      <aside className="pg-side">
+        <ContactButtons pgId={pg.id} ownerListed={pg.phonePublic} fromRent={fromRent} />
+      </aside>
+      </div>
+    </div>
+    </PageTransition>
   );
 }
