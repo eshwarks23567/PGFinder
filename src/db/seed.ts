@@ -1,20 +1,45 @@
+import { eq } from "drizzle-orm";
 import type { Db } from "./index";
 import { pg, review, room, techPark, user } from "./schema";
+
+type NewPark = typeof techPark.$inferInsert;
+// Coordinates are approximate (park gate or campus centre); check them before a park goes live, since the 10 km radius uses them.
+const PARKS: NewPark[] = [
+  { name: "Infosys Electronic City", cluster: "Electronic City", lat: 12.8456, lng: 77.6603, status: "live" },
+  { name: "Wipro Electronic City", cluster: "Electronic City", lat: 12.8399, lng: 77.677, status: "live" },
+  { name: "Electronic City Phase 1", cluster: "Electronic City", lat: 12.8487, lng: 77.6625, status: "live" },
+  { name: "Electronic City Phase 2", cluster: "Electronic City", lat: 12.8335, lng: 77.6785, status: "live" },
+  { name: "RMZ Ecospace (Outer Ring Road)", cluster: "Outer Ring Road", lat: 12.926, lng: 77.681, status: "coming_soon" },
+  { name: "Embassy Tech Village", cluster: "Outer Ring Road", lat: 12.9312, lng: 77.6902, status: "coming_soon" },
+  { name: "Prestige Tech Park", cluster: "Outer Ring Road", lat: 12.9416, lng: 77.6948, status: "coming_soon" },
+  { name: "Cessna Business Park", cluster: "Outer Ring Road", lat: 12.9367, lng: 77.6981, status: "coming_soon" },
+  { name: "Embassy GolfLinks", cluster: "Outer Ring Road", lat: 12.954, lng: 77.643, status: "coming_soon" },
+  { name: "ITPL Whitefield", cluster: "Whitefield", lat: 12.9857, lng: 77.737, status: "coming_soon" },
+  { name: "Brigade Tech Gardens", cluster: "Whitefield", lat: 12.9722, lng: 77.719, status: "coming_soon" },
+  { name: "EPIP Zone", cluster: "Whitefield", lat: 12.98, lng: 77.729, status: "coming_soon" },
+  { name: "Bagmane Tech Park", cluster: "CV Raman Nagar", lat: 12.9806, lng: 77.6623, status: "coming_soon" },
+  { name: "Manyata Tech Park", cluster: "North Bengaluru", lat: 13.0475, lng: 77.621, status: "coming_soon" },
+  { name: "Kirloskar Business Park", cluster: "North Bengaluru", lat: 13.041, lng: 77.593, status: "coming_soon" },
+  { name: "Global Village Tech Park", cluster: "Mysore Road", lat: 12.9183, lng: 77.4996, status: "coming_soon" },
+];
+
+/** Adds parks missing by name and keeps every park's area label current. Never changes status or coordinates of an existing park. */
+async function seedParks(db: Db) {
+  const existing = new Map((await db.select({ id: techPark.id, name: techPark.name }).from(techPark)).map((p) => [p.name, p.id]));
+  const missing = PARKS.filter((p) => !existing.has(p.name));
+  if (missing.length) await db.insert(techPark).values(missing);
+  for (const p of PARKS) {
+    const id = existing.get(p.name);
+    if (id) await db.update(techPark).set({ cluster: p.cluster }).where(eq(techPark.id, id));
+  }
+}
 
 // Local/dev sample data only. PG names are clearly fake; parks are real places with approximate coordinates.
 export async function seed(db: Db): Promise<void> {
   if (process.env.DATABASE_URL) throw new Error("Refusing to seed a real database (DATABASE_URL is set).");
-  if ((await db.select({ id: techPark.id }).from(techPark).limit(1)).length) return;
-
-  await db.insert(techPark).values([
-    { name: "Infosys Electronic City", cluster: "Electronic City", lat: 12.8456, lng: 77.6603, status: "live" },
-    { name: "Wipro Electronic City", cluster: "Electronic City", lat: 12.8399, lng: 77.677, status: "live" },
-    { name: "Electronic City Phase 1", cluster: "Electronic City", lat: 12.8487, lng: 77.6625, status: "live" },
-    { name: "Electronic City Phase 2", cluster: "Electronic City", lat: 12.8335, lng: 77.6785, status: "live" },
-    { name: "RMZ Ecospace (Outer Ring Road)", cluster: "Outer Ring Road", lat: 12.926, lng: 77.681, status: "coming_soon" },
-    { name: "ITPL Whitefield", cluster: "Whitefield", lat: 12.9857, lng: 77.737, status: "coming_soon" },
-    { name: "Manyata Tech Park", cluster: "Manyata", lat: 13.0475, lng: 77.621, status: "coming_soon" },
-  ]);
+  const fresh = !(await db.select({ id: techPark.id }).from(techPark).limit(1)).length;
+  await seedParks(db);
+  if (!fresh) return;
 
   const day = 86_400_000;
   const ago = (d: number) => new Date(Date.now() - d * day);
