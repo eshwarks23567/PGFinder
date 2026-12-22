@@ -23,7 +23,7 @@
 `Meter` uses CountUp (roll, trigger view) with a noscript fallback; `Headline` client wrapper renders BlurText as h1 on home, park and PG pages.
 
 ### Task 2: Styles and font
-`layout.tsx` switches to Geist, theme colour `#10855f`, noscript style; `globals.css` new tokens, cards, sticky header, keyframes with `--i` stagger, reduced-motion block.
+`layout.tsx` switches to Geist, theme colour `#ffffff` (matches the white header), noscript style; `globals.css` new tokens, cards, sticky header, keyframes with `--i` stagger, reduced-motion block.
 
 ### Final
 tsc, lint, full suite, 500 px screenshots of home, park, map, PG, admin; one fresh reviewer; offer merge.

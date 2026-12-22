@@ -35,7 +35,7 @@ img { max-width: 100%; display: block; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .wrap { max-width: 44rem; margin: 0 auto; padding: 0 20px; }
-main.wrap { animation: fade-in 300ms var(--ease) both; }
+main.wrap { animation: fade-in 300ms var(--ease) backwards; }
 
 /* Header: white, sticks while scrolling */
 .site-head { position: sticky; top: 0; z-index: 20; background: var(--card); border-bottom: 1px solid var(--line); }
@@ -73,7 +73,7 @@ p { text-wrap: pretty; }
   color: var(--ink); text-decoration: none; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.01em;
   transition: background-color 150ms var(--ease);
 }
-.parks a::after { content: "›"; color: var(--muted); font-size: 1.25rem; font-weight: 400; margin-left: -8px; }
+.parks a::after { content: "›" / ""; color: var(--muted); font-size: 1.25rem; font-weight: 400; margin-left: -8px; }
 .parks a:hover { background: var(--surface); color: var(--ink); }
 .parks a:active { background: var(--line); }
 .parks .count { margin-left: auto; font-size: 0.875rem; font-weight: 500; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -129,7 +129,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
 }
 .chip:hover { border-color: var(--ink); color: var(--ink); }
-.chip:active { transform: scale(0.97); }
+.chip:active { transform: scale(0.98); }
 .chip[aria-current] { background: var(--emerald); border-color: var(--emerald); color: #fff; }
 .chips.sort { margin-top: 12px; align-items: center; }
 .chips-label { flex: none; font-size: 0.875rem; color: var(--muted); }
@@ -276,10 +276,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .proof { max-height: 24rem; border: 1px solid var(--line); border-radius: var(--radius-m); }
 
 /* Motion: lists rise in one after another (--i is the row index), the rest fades */
-/* BlurText headline words start hidden until hydration; if that is slow, show them anyway after 1.2 s. */
-.headline span[aria-hidden] { animation: show 0s 1.2s forwards; }
+/* BlurText headline words start hidden until hydration; if that is slow, show them anyway (Headline then skips the blur). */
+.headline span[aria-hidden] { animation: show 0s 1.6s forwards; }
 @keyframes show { to { opacity: 1; filter: none; transform: none; } }
-.results > li, .parks li { animation: rise 450ms var(--ease) both; animation-delay: calc(min(var(--i, 0), 10) * 40ms); }
+.results > li, .parks li { animation: rise 450ms var(--ease) backwards; /* backwards: no leftover transform layer once done */ animation-delay: calc(min(var(--i, 0), 10) * 40ms); }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes grow { from { transform: scaleX(0); } }

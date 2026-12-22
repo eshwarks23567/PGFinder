@@ -1,4 +1,4 @@
-// From React Bits (https://reactbits.dev); its licence applies. Copied as-is except lines marked "PG Finder:".
+// From React Bits (https://reactbits.dev), MIT + Commons Clause, see LICENSE.md here. Copied as-is except lines marked "PG Finder:".
 'use client';
 
 import { animate, cubicBezier, useInView } from 'motion/react';
