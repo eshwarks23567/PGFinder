@@ -6,3 +6,14 @@ export function toggleParam(params: Record<string, string | undefined>, key: str
   const s = q.toString();
   return s ? `?${s}` : "";
 }
+
+const LIST_KEYS = ["max_rent", "gender", "sharing", "sort"];
+/** Where a PG page's back button goes: its park list with the filters and sort the visitor had. null without a valid park. */
+export function backToList(park: string | null, list: string | null): string | null {
+  if (!park || !/^\d+$/.test(park)) return null;
+  const from = new URLSearchParams(list ?? "");
+  const q = new URLSearchParams();
+  for (const k of LIST_KEYS) if (from.get(k)) q.set(k, from.get(k)!);
+  const s = q.toString();
+  return `/park/${park}${s ? `?${s}` : ""}`;
+}

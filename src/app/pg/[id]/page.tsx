@@ -7,6 +7,7 @@ import { Meter } from "@/components/Meter";
 import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
 import { genderText, rupees, verifiedText } from "@/lib/format";
+import { backToList } from "@/lib/chips";
 import { googleEnabled, mapsLink } from "@/lib/google";
 import { getPark, getPg } from "@/lib/queries";
 
@@ -16,7 +17,8 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
   const d = await getPg(Number((await params).id) || 0);
   if (!d) notFound();
   const { pg, rooms, photoIds, commutes, reviews, averages } = d;
-  const parkId = Number((await searchParams).park) || 0;
+  const sp = await searchParams;
+  const parkId = Number(sp.park) || 0;
   const park = parkId ? await getPark(parkId) : null;
 
   const byPark = new Map<number, { park: string; am?: number; pm?: number; estimated: boolean }>();
@@ -36,7 +38,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
   return (
     <PageTransition>
     <div>
-      {park?.status === "live" && <p className="back no-print"><Link href={`/park/${park.id}`} transitionTypes={["nav-back"]}>Back to PGs near {park.name}</Link></p>}
+      {park?.status === "live" && <p className="back no-print"><Link href={backToList(String(park.id), typeof sp.list === "string" ? sp.list : null)!} transitionTypes={["nav-back"]}>Back to PGs near {park.name}</Link></p>}
       {photoIds.length > 0 && (
         <div className="photos">
           {/* eslint-disable-next-line @next/next/no-img-element -- plain img: next/image optimisation uses Vercel free-tier quota */}

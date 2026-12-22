@@ -36,10 +36,10 @@ async function seedParks(db: Db) {
 
 // Local/dev sample data only. PG names are clearly fake; parks are real places with approximate coordinates.
 export async function seed(db: Db): Promise<void> {
-  if (process.env.DATABASE_URL) throw new Error("Refusing to seed a real database (DATABASE_URL is set).");
   const fresh = !(await db.select({ id: techPark.id }).from(techPark).limit(1)).length;
+  // Parks are real places, so a real database gets them too; the sample PGs, users and reviews below never go there.
   await seedParks(db);
-  if (!fresh) return;
+  if (!fresh || process.env.DATABASE_URL) return;
 
   const day = 86_400_000;
   const ago = (d: number) => new Date(Date.now() - d * day);

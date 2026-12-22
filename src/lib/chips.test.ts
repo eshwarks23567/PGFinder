@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { toggleParam } from "./chips";
+import { backToList, toggleParam } from "./chips";
 
 test("sets a param and keeps the others", () => {
   expect(toggleParam({ gender: "female", sort: "rent" }, "max_rent", "8000")).toBe("?gender=female&sort=rent&max_rent=8000");
@@ -21,4 +21,11 @@ test("an empty value clears the key", () => {
   expect(toggleParam({ sort: "rent", gender: "male" }, "sort", "")).toBe("?gender=male");
   expect(toggleParam({ view: "map", gender: "male" }, "view", "")).toBe("?gender=male");
   expect(toggleParam({ gender: "male" }, "view", "map")).toBe("?gender=male&view=map");
+});
+test("back to the list keeps its filters and sort, nothing else", () => {
+  expect(backToList("1", "gender=female&sort=rent")).toBe("/park/1?gender=female&sort=rent");
+  expect(backToList("1", "view=map&evil=1&max_rent=8000")).toBe("/park/1?max_rent=8000");
+  expect(backToList("1", null)).toBe("/park/1");
+  expect(backToList("abc", "gender=male")).toBeNull();
+  expect(backToList(null, null)).toBeNull();
 });

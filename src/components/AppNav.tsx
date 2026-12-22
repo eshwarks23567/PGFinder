@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
+import { backToList } from "@/lib/chips";
 
 const icon = (d: ReactNode) => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -27,7 +28,7 @@ export function TabBar({ signedIn, admin }: { signedIn: boolean; admin: boolean 
     <nav className="tabbar no-print" aria-label="Main" style={{ "--n": tabs.length, "--active": active } as React.CSSProperties}>
       <span className="tab-pill" aria-hidden="true" data-hidden={active < 0 || undefined} />
       {tabs.map((t) => (
-        <Link key={t.href} href={t.href} className="tab" aria-current={t.on ? "page" : undefined}>
+        <Link key={t.href} href={t.href} className="tab" aria-current={t.on ? (path === t.href ? "page" : "true") : undefined}>
           {t.icon}
           <span>{t.label}</span>
         </Link>
@@ -39,8 +40,9 @@ export function TabBar({ signedIn, admin }: { signedIn: boolean; admin: boolean 
 /** Phone top bar back button: PG page goes back to its park list, a park list back to all parks. */
 export function BackButton() {
   const path = usePathname();
-  const park = useSearchParams().get("park");
-  const target = path.startsWith("/pg/") ? (park && /^\d+$/.test(park) ? { href: `/park/${park}`, label: "PGs" } : { href: "/", label: "Parks" })
+  const sp = useSearchParams();
+  const list = backToList(sp.get("park"), sp.get("list"));
+  const target = path.startsWith("/pg/") ? (list ? { href: list, label: "PGs" } : { href: "/", label: "Parks" })
     : path.startsWith("/park/") ? { href: "/", label: "Parks" } : null;
   if (!target) return null;
   return (

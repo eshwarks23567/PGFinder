@@ -38,8 +38,11 @@ export function PgMap({ pins, park, tall }: { pins: Pin[]; park?: Point; tall?: 
         el?.setAttribute("aria-label", `${p.label}, ${p.price}`);
         // A keyboard press fires Marker's own toggle and then a click that reaches the map and toggles back; stop the second.
         el?.addEventListener("click", (e) => { if (e.detail === 0) e.stopPropagation(); });
-        new Marker(el ? { element: el } : { color: "#10855f" })
-          .setLngLat([p.lng, p.lat]).setPopup(new Popup({ offset: 16 }).setDOMContent(popupContent(p))).addTo(map);
+        const popup = new Popup({ offset: 16 }).setDOMContent(popupContent(p));
+        // Mark the pin whose popup is open (iPhone Safari doesn't focus a tapped button, so :focus can't do this).
+        popup.on("open", () => el?.classList.add("on"));
+        popup.on("close", () => el?.classList.remove("on"));
+        new Marker(el ? { element: el } : { color: "#10855f" }).setLngLat([p.lng, p.lat]).setPopup(popup).addTo(map);
         bounds.extend([p.lng, p.lat]);
       }
       if (park) {

@@ -51,6 +51,9 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
   const href = (key: string, value: string) => `/park/${park.id}${toggleParam(current, key, value)}`;
   // Sort acts like radio buttons: tapping the selected one keeps it.
   const sortHref = (value: string) => `/park/${park.id}${toggleParam({ ...current, sort: undefined }, "sort", value)}`;
+  // The list's own filters ride along to the PG page so its back button returns to this exact list.
+  const listQs = toggleParam(current, "view", "").slice(1);
+  const pgHref = (id: number) => `/pg/${id}?park=${park.id}${listQs ? `&list=${encodeURIComponent(listQs)}` : ""}`;
   const filtered = f.maxRent !== undefined || f.gender !== undefined || f.sharing !== undefined;
   // Open "More filters" when it holds a choice no chip shows.
   const customChoice = (f.maxRent !== undefined && !BUDGETS.includes(f.maxRent)) || (f.sharing ?? 0) > 2;
@@ -59,7 +62,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
   const allEstimated = sources.length > 0 && sources.every((s) => s !== "tomtom");
 
   const pins = results.map((r) => ({
-    lat: r.lat, lng: r.lng, label: r.name, price: shortRupees(r.rent), href: `/pg/${r.id}?park=${park.id}`,
+    lat: r.lat, lng: r.lng, label: r.name, price: shortRupees(r.rent), href: pgHref(r.id),
     detail: `${r.amMinutes !== null ? `${r.amMinutes} min at 9 am · ` : ""}${rupees(r.rent)} a month`,
   }));
   const parkPoint = { lat: park.lat, lng: park.lng, label: park.name };
@@ -147,7 +150,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
               {results.map((r, i) => (
                 <ViewTransition key={r.id} enter={ON_FILTER} exit={ON_FILTER} update={ON_FILTER} default="none">
                 <li style={{ "--i": i } as React.CSSProperties}>
-                  <Link className="result" href={`/pg/${r.id}?park=${park.id}`} transitionTypes={["nav-forward"]}>
+                  <Link className="result" href={pgHref(r.id)} transitionTypes={["nav-forward"]}>
                     {/* Same names on the PG page: the meter and name morph into its header. */}
                     <ViewTransition name={`meter-${r.id}`} share="morph" default="none"><Meter minutes={r.amMinutes} /></ViewTransition>
                     <div>

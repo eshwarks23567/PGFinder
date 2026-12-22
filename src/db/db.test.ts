@@ -29,3 +29,29 @@ test("seeding again adds nothing twice and moves Manyata to North Bengaluru", as
   expect(parks.find((p) => p.name === "Manyata Tech Park")!.cluster).toBe("North Bengaluru");
   expect(parks.find((p) => p.name === "Global Village Tech Park")!.status).toBe("coming_soon");
 });
+
+test("an existing database gets missing parks and new area names", async () => {
+  const db = await getDb();
+  await seed(db);
+  await db.update(techPark).set({ cluster: "Manyata" }).where(eq(techPark.name, "Manyata Tech Park"));
+  await db.delete(techPark).where(eq(techPark.name, "Global Village Tech Park"));
+  await seed(db);
+  const parks = await db.select().from(techPark);
+  expect(parks.find((p) => p.name === "Manyata Tech Park")!.cluster).toBe("North Bengaluru");
+  expect(parks.filter((p) => p.name === "Global Village Tech Park")).toHaveLength(1);
+});
+
+test("on a real database, seeding adds parks but never sample PGs", async () => {
+  const db = await getDb();
+  await seed(db);
+  await db.delete(techPark).where(eq(techPark.name, "EPIP Zone"));
+  const pgsBefore = (await db.select().from(pg)).length;
+  process.env.DATABASE_URL = "postgres://example.invalid/db";
+  try {
+    await seed(db);
+  } finally {
+    delete process.env.DATABASE_URL;
+  }
+  expect((await db.select().from(techPark)).filter((p) => p.name === "EPIP Zone")).toHaveLength(1);
+  expect(await db.select().from(pg)).toHaveLength(pgsBefore);
+});

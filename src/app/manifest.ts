@@ -11,6 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#ffffff",
     icons: [
       { src: "/icon", sizes: "512x512", type: "image/png", purpose: "any" },
+      // The "PG" badge sits well inside the 80% safe zone, so the same artwork works when Android crops it to a shape.
+      { src: "/icon", sizes: "512x512", type: "image/png", purpose: "maskable" },
       { src: "/apple-icon", sizes: "180x180", type: "image/png" },
     ],
   };

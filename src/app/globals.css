@@ -299,6 +299,7 @@ html { -webkit-tap-highlight-color: transparent; }
 
 /* Phone: app chrome. Tab bar at the bottom, back button in the top bar, header links move into the tab bar. */
 .tabbar, .topbar-back { display: none; }
+@media (max-width: 1023px) { .side-map { display: none; } }
 @media (max-width: 767px) {
   .site-head nav { display: none; }
   .topbar-back {
@@ -333,12 +334,11 @@ html { -webkit-tap-highlight-color: transparent; }
 
 /* Desktop: a website. Wider pages, list beside an always-visible map, a side booking card. */
 @media (min-width: 1024px) {
-  body:has(.park-split, .pg-layout, .parks) main.wrap, .site-head .wrap, .site-foot .wrap { max-width: 76rem; }
+  body:has(.park-split, .pg-layout, .parks) :is(main.wrap, .site-head .wrap, .site-foot .wrap) { max-width: 76rem; }
   .park-split:has(.side-map) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 32px; align-items: start; }
   .park-split:has(.side-map) .view-toggle { display: none; }
   .side-map { position: sticky; top: 80px; padding-top: 40px; }
   .side-map .map.tall { height: calc(100vh - 120px); margin-top: 0; }
-  .park-split:not(:has(.side-map)) .park-main { max-width: 44rem; }
   .pg-layout { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 40px; align-items: start; }
   .pg-side { position: sticky; top: 80px; margin-top: 24px; }
   .contact-bar {
@@ -360,7 +360,7 @@ html { -webkit-tap-highlight-color: transparent; }
 
 /* Map pins drop in one after another; the tapped pin grows and turns emerald */
 .pin { animation: pin-drop 450ms var(--ease) backwards; animation-delay: calc(var(--i, 0) * 50ms); transition: background-color 150ms var(--ease), scale 150ms var(--ease); }
-.pin:focus { scale: 1.12; background: var(--emerald); }
+.pin.on, .pin:focus-visible { scale: 1.12; background: var(--emerald); }
 @keyframes pin-drop { from { opacity: 0; translate: 0 -14px; scale: 0.8; } }
 
 /* View transitions (React <ViewTransition>). Header and tab bar stay put while pages move. */
