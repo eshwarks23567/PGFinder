@@ -4,23 +4,25 @@ import { pg, review, room, techPark, user } from "./schema";
 
 type NewPark = typeof techPark.$inferInsert;
 // Coordinates are approximate (park gate or campus centre); check them before a park goes live, since the 10 km radius uses them.
+// Coordinates from OpenStreetMap (Nominatim, Dec 2026): the campus, or the middle of the area for Phase 1/2 and EPIP.
+// Global Village is mapped as Sattva Global City now; the old name is kept because people still search for it.
 const PARKS: NewPark[] = [
-  { name: "Infosys Electronic City", cluster: "Electronic City", lat: 12.8456, lng: 77.6603, status: "live" },
-  { name: "Wipro Electronic City", cluster: "Electronic City", lat: 12.8399, lng: 77.677, status: "live" },
-  { name: "Electronic City Phase 1", cluster: "Electronic City", lat: 12.8487, lng: 77.6625, status: "live" },
-  { name: "Electronic City Phase 2", cluster: "Electronic City", lat: 12.8335, lng: 77.6785, status: "live" },
-  { name: "RMZ Ecospace (Outer Ring Road)", cluster: "Outer Ring Road", lat: 12.926, lng: 77.681, status: "coming_soon" },
-  { name: "Embassy Tech Village", cluster: "Outer Ring Road", lat: 12.9312, lng: 77.6902, status: "coming_soon" },
-  { name: "Prestige Tech Park", cluster: "Outer Ring Road", lat: 12.9416, lng: 77.6948, status: "coming_soon" },
-  { name: "Cessna Business Park", cluster: "Outer Ring Road", lat: 12.9367, lng: 77.6981, status: "coming_soon" },
-  { name: "Embassy GolfLinks", cluster: "Outer Ring Road", lat: 12.954, lng: 77.643, status: "coming_soon" },
-  { name: "ITPL Whitefield", cluster: "Whitefield", lat: 12.9857, lng: 77.737, status: "coming_soon" },
-  { name: "Brigade Tech Gardens", cluster: "Whitefield", lat: 12.9722, lng: 77.719, status: "coming_soon" },
-  { name: "EPIP Zone", cluster: "Whitefield", lat: 12.98, lng: 77.729, status: "coming_soon" },
-  { name: "Bagmane Tech Park", cluster: "CV Raman Nagar", lat: 12.9806, lng: 77.6623, status: "coming_soon" },
-  { name: "Manyata Tech Park", cluster: "North Bengaluru", lat: 13.0475, lng: 77.621, status: "coming_soon" },
-  { name: "Kirloskar Business Park", cluster: "North Bengaluru", lat: 13.041, lng: 77.593, status: "coming_soon" },
-  { name: "Global Village Tech Park", cluster: "Mysore Road", lat: 12.9183, lng: 77.4996, status: "coming_soon" },
+  { name: "Infosys Electronic City", cluster: "Electronic City", lat: 12.8424, lng: 77.6614, status: "live" },
+  { name: "Wipro Electronic City", cluster: "Electronic City", lat: 12.839, lng: 77.6589, status: "live" },
+  { name: "Electronic City Phase 1", cluster: "Electronic City", lat: 12.8497, lng: 77.665, status: "live" },
+  { name: "Electronic City Phase 2", cluster: "Electronic City", lat: 12.842, lng: 77.6747, status: "live" },
+  { name: "RMZ Ecospace (Outer Ring Road)", cluster: "Outer Ring Road", lat: 12.9241, lng: 77.6811, status: "coming_soon" },
+  { name: "Embassy Tech Village", cluster: "Outer Ring Road", lat: 12.9307, lng: 77.6914, status: "coming_soon" },
+  { name: "Prestige Tech Park", cluster: "Outer Ring Road", lat: 12.9423, lng: 77.6936, status: "coming_soon" },
+  { name: "Cessna Business Park", cluster: "Outer Ring Road", lat: 12.9345, lng: 77.6951, status: "coming_soon" },
+  { name: "Embassy GolfLinks", cluster: "Outer Ring Road", lat: 12.9534, lng: 77.6443, status: "coming_soon" },
+  { name: "ITPL Whitefield", cluster: "Whitefield", lat: 12.9846, lng: 77.7377, status: "coming_soon" },
+  { name: "Brigade Tech Gardens", cluster: "Whitefield", lat: 12.9638, lng: 77.7201, status: "coming_soon" },
+  { name: "EPIP Zone", cluster: "Whitefield", lat: 12.9782, lng: 77.7246, status: "coming_soon" },
+  { name: "Bagmane Tech Park", cluster: "CV Raman Nagar", lat: 12.9788, lng: 77.6589, status: "coming_soon" },
+  { name: "Manyata Tech Park", cluster: "North Bengaluru", lat: 13.0483, lng: 77.6211, status: "coming_soon" },
+  { name: "Kirloskar Business Park", cluster: "North Bengaluru", lat: 13.0517, lng: 77.5953, status: "coming_soon" },
+  { name: "Global Village Tech Park", cluster: "Mysore Road", lat: 12.92, lng: 77.5004, status: "coming_soon" },
 ];
 
 /** Adds parks missing by name and keeps every park's area label current. Never changes status or coordinates of an existing park. */
@@ -34,7 +36,7 @@ async function seedParks(db: Db) {
   }
 }
 
-// Local/dev sample data only. PG names are clearly fake; parks are real places with approximate coordinates.
+// Local/dev sample data only. PG names are clearly fake; parks are real places.
 export async function seed(db: Db): Promise<void> {
   const fresh = !(await db.select({ id: techPark.id }).from(techPark).limit(1)).length;
   // Parks are real places, so a real database gets them too; the sample PGs, users and reviews below never go there.

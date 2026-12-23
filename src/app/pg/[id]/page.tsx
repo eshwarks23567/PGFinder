@@ -6,6 +6,7 @@ import { GoogleReviews } from "@/components/GoogleReviews";
 import { Meter } from "@/components/Meter";
 import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
+import { TopbarTitle } from "@/components/AppNav";
 import { genderText, rupees, verifiedText } from "@/lib/format";
 import { backToList } from "@/lib/chips";
 import { googleEnabled, mapsLink } from "@/lib/google";
@@ -37,6 +38,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
 
   return (
     <PageTransition>
+    <TopbarTitle>{pg.name}</TopbarTitle>
     <div>
       {park?.status === "live" && <p className="back no-print"><Link href={backToList(String(park.id), typeof sp.list === "string" ? sp.list : null)!} transitionTypes={["nav-back"]}>Back to PGs near {park.name}</Link></p>}
       {photoIds.length > 0 && (
@@ -57,6 +59,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
           <p className="rating-line"><a href="#online">Google rating {pg.onlineRating.toFixed(1)}<span aria-hidden="true">★</span><span className="sr-only"> out of 5</span></a></p>
         )}
         <p className="small muted">{verifiedText(pg.verifiedAt)}</p>
+        {fromRent !== null && <p className="print-only"><b>From {rupees(fromRent)}</b> a month</p>}
         <dl className="key-facts">
           <div><dt>For</dt><dd>{genderText[pg.gender]}</dd></div>
           <div><dt>Deposit</dt><dd>{rupees(pg.deposit)}</dd></div>

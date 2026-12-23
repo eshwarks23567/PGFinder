@@ -36,7 +36,7 @@ export default async function Home() {
         ))}
       </section>
       {soon.length > 0 && (
-        <section>
+        <section id="waitlist">
           <h2>Coming soon</h2>
           <p className="muted small">We&apos;re starting with Electronic City. Pick your park and we&apos;ll tell you when it&apos;s ready.</p>
           <WaitlistForm parks={soon.map((p) => ({ id: p.id, name: p.name, cluster: p.cluster }))} />

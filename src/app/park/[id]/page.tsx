@@ -7,6 +7,7 @@ import { Headline } from "@/components/Headline";
 import { Meter } from "@/components/Meter";
 import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
+import { TopbarTitle } from "@/components/AppNav";
 import { getDb } from "@/db";
 import { visit } from "@/db/schema";
 import { toggleParam } from "@/lib/chips";
@@ -39,7 +40,18 @@ const SORT_CHIPS = [
 
 export default async function ParkPage({ params, searchParams }: PageProps<"/park/[id]">) {
   const park = await getPark(Number((await params).id) || 0);
-  if (!park || park.status !== "live") notFound();
+  if (!park) notFound();
+  // A coming-soon park (reached by an old or edited link) gets a way forward instead of a 404.
+  if (park.status !== "live") return (
+    <PageTransition>
+      <TopbarTitle>{park.name}</TopbarTitle>
+      <section className="hero">
+        <h1>PGs near {park.name} are coming soon</h1>
+        <p className="lede">We&apos;re starting with Electronic City. Join the waitlist and we&apos;ll email you when {park.name} is ready.</p>
+        <p><Link className="btn" href="/#waitlist" transitionTypes={["nav-back"]}>Join the waitlist</Link></p>
+      </section>
+    </PageTransition>
+  );
   const sp = await searchParams;
   const f = filtersSchema.parse(sp);
   const mapView = sp.view === "map";
@@ -69,6 +81,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
 
   return (
     <PageTransition>
+    <TopbarTitle>{park.name}</TopbarTitle>
     <div className="park-split">
     <div className="park-main">
       <section className="hero">

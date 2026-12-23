@@ -27,11 +27,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="site-head">
           <div className="wrap">
             <Suspense fallback={null}><BackButton /></Suspense>
+            {/* The page's h1 already names it for screen readers; this is the small top-bar copy. */}
+            <span id="topbar-title" className="topbar-title" aria-hidden="true" />
             <Link href="/" className="wordmark">PG <span>Finder</span></Link>
             <nav aria-label="Account">
               <Link href="/">Explore</Link>
               {u && isAdmin(u.email) && <Link href="/admin">Admin</Link>}
-              {u ? <Link href="/me">My reviews</Link> : <Link href="/signin">Sign in</Link>}
+              {u ? <><Link href="/me">My reviews</Link><Link href="/account">Account</Link></> : <Link href="/signin">Sign in</Link>}
             </nav>
           </div>
         </header>

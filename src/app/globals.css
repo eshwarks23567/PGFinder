@@ -298,7 +298,8 @@ html { -webkit-tap-highlight-color: transparent; }
 .site-head { padding-top: env(safe-area-inset-top); view-transition-name: site-header; }
 
 /* Phone: app chrome. Tab bar at the bottom, back button in the top bar, header links move into the tab bar. */
-.tabbar, .topbar-back { display: none; }
+.tabbar, .topbar-back, .topbar-title { display: none; }
+.print-only { display: none; }
 @media (max-width: 1023px) { .side-map { display: none; } }
 @media (max-width: 767px) {
   .site-head nav { display: none; }
@@ -307,6 +308,12 @@ html { -webkit-tap-highlight-color: transparent; }
     font-weight: 600; color: var(--emerald-ink); text-decoration: none;
   }
   .site-head:has(.topbar-back) .wordmark, .back { display: none; }
+  .site-head .wrap { position: relative; }
+  th, td { padding: 12px 10px; }
+  .site-head:has(.topbar-back) .topbar-title:not(:empty) {
+    display: block; position: absolute; left: 104px; right: 104px; text-align: center;
+    font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; view-transition-name: tabbar;
     display: grid; grid-template-columns: repeat(var(--n), 1fr);
@@ -391,6 +398,7 @@ html { -webkit-tap-highlight-color: transparent; }
 @media print {
   .site-head, .site-foot, .no-print, .tabbar { display: none !important; }
   body { background: #fff; }
+  .print-only { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }

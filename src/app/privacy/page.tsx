@@ -17,7 +17,7 @@ export default function Privacy() {
       <h2>How long we keep it</h2>
       <p>Account and reviews: until you delete them. Proof files: until the review is checked. Waitlist contacts: until we launch in that area, or until you ask us to remove them.</p>
       <h2>Your rights</h2>
-      <p>You can delete your account and reviews at any time from My reviews. To see, correct or delete anything else, including waitlist sign-ups, email {contact}. We reply within 30 days.</p>
+      <p>You can delete your account and reviews at any time from Account. To see, correct or delete anything else, including waitlist sign-ups, email {contact}. We reply within 30 days.</p>
     </article>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { backToList } from "@/lib/chips";
 
 const icon = (d: ReactNode) => (
@@ -20,8 +21,9 @@ export function TabBar({ signedIn, admin }: { signedIn: boolean; admin: boolean 
   const tabs = [
     { href: "/", label: "Explore", icon: ICONS.explore, on: path === "/" || path.startsWith("/park") },
     { href: "/me", label: "My reviews", icon: ICONS.reviews, on: path.startsWith("/me") },
-    admin ? { href: "/admin", label: "Admin", icon: ICONS.admin, on: path.startsWith("/admin") }
-      : !signedIn ? { href: "/signin", label: "Sign in", icon: ICONS.account, on: path.startsWith("/signin") } : null,
+    signedIn ? { href: "/account", label: "Account", icon: ICONS.account, on: path.startsWith("/account") }
+      : { href: "/signin", label: "Sign in", icon: ICONS.account, on: path.startsWith("/signin") },
+    admin ? { href: "/admin", label: "Admin", icon: ICONS.admin, on: path.startsWith("/admin") } : null,
   ].filter((t) => t !== null);
   const active = tabs.findIndex((t) => t.on);
   return (
@@ -51,4 +53,11 @@ export function BackButton() {
       {target.label}
     </Link>
   );
+}
+
+const noop = () => () => {};
+/** Puts this page's title in the phone top bar, next to the back button (the layout can't know the page). */
+export function TopbarTitle({ children }: { children: ReactNode }) {
+  const slot = useSyncExternalStore(noop, () => document.getElementById("topbar-title"), () => null);
+  return slot ? createPortal(children, slot) : null;
 }
