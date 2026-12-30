@@ -7,6 +7,7 @@ import { Headline } from "@/components/Headline";
 import { Meter } from "@/components/Meter";
 import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
+import { RevealItem } from "@/components/Reveal";
 import { TopbarTitle } from "@/components/AppNav";
 import { getDb } from "@/db";
 import { visit } from "@/db/schema";
@@ -162,7 +163,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
             <ol className="results">
               {results.map((r, i) => (
                 <ViewTransition key={r.id} enter={ON_FILTER} exit={ON_FILTER} update={ON_FILTER} default="none">
-                <li style={{ "--i": i } as React.CSSProperties}>
+                <RevealItem style={{ "--i": i } as React.CSSProperties}>
                   <Link className="result" href={pgHref(r.id)} transitionTypes={["nav-forward"]}>
                     {/* Same names on the PG page: the meter and name morph into its header. */}
                     <ViewTransition name={`meter-${r.id}`} share="morph" default="none"><Meter minutes={r.amMinutes} /></ViewTransition>
@@ -187,7 +188,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
                       <p className="small muted">{genderText[r.gender]}. {verifiedText(r.verifiedAt)}</p>
                     </div>
                   </Link>
-                </li>
+                </RevealItem>
                 </ViewTransition>
               ))}
             </ol>
