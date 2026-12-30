@@ -2,7 +2,9 @@ import { beforeAll, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
-import { pg, review, user } from "@/db/schema";
+import { pg, review, room, user } from "@/db/schema";
+import { submitListing } from "./listings";
+import { listingForm } from "./listings.fixture";
 import { deleteUserData, moderateReview, reviewInput, submitReview, validateProof } from "./reviews";
 import { isAdmin } from "./roles";
 
@@ -70,6 +72,21 @@ test("deleting my data removes my reviews and account", async () => {
   const db = await getDb();
   expect(await db.select().from(user).where(eq(user.id, "t3@x.com"))).toHaveLength(0);
   expect(await db.select().from(review).where(eq(review.userId, "t3@x.com"))).toHaveLength(0);
+});
+
+test("deleting your data removes your unverified listings and keeps verified ones", async () => {
+  vi.stubEnv("TOMTOM_KEY", ""); vi.stubEnv("ORS_KEY", "");
+  const db = await getDb();
+  await db.insert(user).values({ id: "t4@x.com", email: "t4@x.com" });
+  await submitListing("t4@x.com", listingForm({ name: "Waiting Listing" }));
+  await submitListing("t4@x.com", listingForm({ name: "Checked Listing" }));
+  await db.update(pg).set({ verifiedAt: new Date() }).where(eq(pg.name, "Checked Listing"));
+  const [waiting] = await db.select().from(pg).where(eq(pg.name, "Waiting Listing"));
+  await deleteUserData("t4@x.com");
+  expect(await db.select().from(pg).where(eq(pg.name, "Waiting Listing"))).toHaveLength(0);
+  expect(await db.select().from(room).where(eq(room.pgId, waiting.id))).toHaveLength(0);
+  expect((await db.select().from(pg).where(eq(pg.name, "Checked Listing")))[0].submittedBy).toBeNull();
+  vi.unstubAllEnvs();
 });
 
 test("admin emails are matched case-insensitively", () => {

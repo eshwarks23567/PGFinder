@@ -43,7 +43,8 @@ export function pgFormValues(fd: FormData) {
   };
 }
 
-export async function savePg(id: number | null, input: PgInput): Promise<number> {
+/** extra applies to new PGs only: where the listing came from and who sent it. */
+export async function savePg(id: number | null, input: PgInput, extra: { source?: "admin" | "owner" | "import"; submittedBy?: string } = {}): Promise<number> {
   const db = await getDb();
   const { rooms, onlineSummary, ...fields } = input;
   const values = { ...fields, onlineSummary: onlineSummary || null };
@@ -51,7 +52,7 @@ export async function savePg(id: number | null, input: PgInput): Promise<number>
     let pgId = id;
     if (pgId === null) {
       const onlineCheckedAt = values.onlineRating !== null || values.onlineSummary ? new Date() : null;
-      pgId = (await tx.insert(pg).values({ ...values, onlineCheckedAt }).returning({ id: pg.id }))[0].id;
+      pgId = (await tx.insert(pg).values({ ...values, ...extra, onlineCheckedAt }).returning({ id: pg.id }))[0].id;
     } else {
       const [old] = await tx.select().from(pg).where(eq(pg.id, pgId));
       const changed = old.onlineRating !== values.onlineRating || old.onlineCount !== values.onlineCount ||

@@ -1,7 +1,7 @@
-import { and, count, eq, gt } from "drizzle-orm";
+import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { review, user } from "@/db/schema";
+import { pg, review, user } from "@/db/schema";
 
 const score = z.coerce.number().int().min(1).max(5);
 export const reviewInput = z.object({
@@ -53,5 +53,7 @@ export async function moderateReview(id: number, decision: "approved" | "rejecte
 export async function deleteUserData(userId: string): Promise<void> {
   const db = await getDb();
   await db.delete(review).where(eq(review.userId, userId));
+  // Listings nobody has checked yet go with the account (rooms and photos cascade); verified ones stay, unlinked.
+  await db.delete(pg).where(and(eq(pg.submittedBy, userId), isNull(pg.verifiedAt)));
   await db.delete(user).where(eq(user.id, userId));
 }

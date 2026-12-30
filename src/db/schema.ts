@@ -33,6 +33,9 @@ export const pg = pgTable("pg", {
   onlineCount: integer(),
   onlineCheckedAt: timestamp({ withTimezone: true }),
   onlineSummary: text(),
+  // Where the listing came from; owner listings remember who sent them (cleared if that account is deleted).
+  source: text({ enum: ["admin", "owner", "import"] }).notNull().default("admin"),
+  submittedBy: text().references(() => user.id, { onDelete: "set null" }),
 });
 
 export const room = pgTable("room", {
