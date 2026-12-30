@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { commute, photo, pg, review, room, techPark, user } from "@/db/schema";
-import { haversineKm, PARK_RADIUS_KM, type Source } from "./commute";
+import { estimateMinutes, haversineKm, PARK_RADIUS_KM, type Source } from "./commute";
 import { fromRent } from "./format";
 import { rankPgs, type Candidate, type Priority, type Ranked } from "./rank";
 
@@ -37,6 +37,7 @@ export type SearchResult = Ranked<Candidate> & {
   matchingSharing: number;
   lat: number;
   lng: number;
+  distanceKm: number; // straight-line km to the park or place searched
 };
 
 /** All parks by name. pgCount = verified PGs in range, the same set searchPgs starts from. */
@@ -91,10 +92,18 @@ const median = (xs: number[]) => {
 };
 
 /** null when the park is unknown. */
-// ponytail: loads all PGs and filters in JS; fine for a few thousand PGs, move filters into SQL beyond that.
 export async function searchPgs(parkId: number, f: Filters): Promise<SearchResult[] | null> {
   const park = await getPark(parkId);
-  if (!park) return null;
+  return park ? searchAround({ lat: park.lat, lng: park.lng, parkId: park.id }, f) : null;
+}
+
+/**
+ * Verified PGs within 10 km of a point, ranked. With parkId, commutes come from the stored (traffic-based) rows;
+ * without, they are estimated from distance. near: rank for living near the point rather than commuting to it.
+ */
+// ponytail: loads all PGs and filters in JS; fine for a few thousand PGs, move filters into SQL beyond that.
+export async function searchAround(center: { lat: number; lng: number; parkId?: number }, f: Filters, o: { near?: boolean } = {}): Promise<SearchResult[]> {
+  const park = center;
   const db = await getDb();
 
   // Spec anti-goal: no listing without a last-verified date. Unverified PGs stay reachable by link (QR posters).
@@ -110,8 +119,12 @@ export async function searchPgs(parkId: number, f: Filters): Promise<SearchResul
   const ids = pgs.map((p) => p.id);
   if (!ids.length) return [];
   const rooms = allRooms.filter((r) => ids.includes(r.pgId));
-  const commutes = await db.select().from(commute)
-    .where(and(inArray(commute.pgId, ids), eq(commute.techParkId, park.id)));
+  const stored = center.parkId === undefined ? [] : await db.select().from(commute)
+    .where(and(inArray(commute.pgId, ids), eq(commute.techParkId, center.parkId)));
+  const commutes = center.parkId !== undefined ? stored : pgs.flatMap((p) => [
+    { pgId: p.id, slot: "am" as const, minutes: estimateMinutes(p, center), source: "estimate" as const },
+    { pgId: p.id, slot: "pm" as const, minutes: estimateMinutes(center, p), source: "estimate" as const },
+  ]);
   const stats = await reviewStats(ids);
 
   const rows: Omit<SearchResult, "score" | "ratingLabel" | "tags">[] = [];
@@ -132,9 +145,10 @@ export async function searchPgs(parkId: number, f: Filters): Promise<SearchResul
       commuteSource: c.find((x) => x.source !== "tomtom")?.source ?? c[0]?.source ?? null,
       verifiedAvg: s?.avg ?? null, reviewCount: s?.count ?? 0, foodAvg: s?.food ?? null, safetyAvg: s?.safety ?? null,
       onlineRating: p.onlineRating, onlineCount: p.onlineCount, verifiedAt: p.verifiedAt, full: cheapest.vacancies === 0,
+      distanceKm: haversineKm(p, center),
     });
   }
-  return rankPgs(rows, { maxRent: f.maxRent, medianRent, priority: f.priority });
+  return rankPgs(rows, { maxRent: f.maxRent, medianRent, priority: f.priority, near: o.near });
 }
 
 export async function getPg(id: number, o: { admin?: boolean } = {}) {

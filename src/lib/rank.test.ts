@@ -99,3 +99,12 @@ test("tags name what each PG is best at, ties included, at most two, none for a 
   expect(tags(4)).toEqual([]); // one review isn't enough for a resident tag
   expect(rankPgs([c({ id: 1 })], { now })[0].tags).toEqual([]);
 });
+
+test("living near a place ranks the closest first and tags it", () => {
+  const near = c({ id: 1, distanceKm: 0.5, rent: 9000, onlineRating: 3.5, onlineCount: 20 });
+  const far = c({ id: 2, distanceKm: 6, rent: 7000, onlineRating: 4.6, onlineCount: 60 });
+  const ranked = rankPgs([far, near], { now, near: true });
+  expect(ids(ranked)).toEqual([1, 2]);
+  expect(ranked[0].tags).toContain("Closest");
+  expect(ranked.flatMap((r) => r.tags)).not.toContain("Shortest commute");
+});

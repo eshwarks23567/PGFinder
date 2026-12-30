@@ -12,9 +12,10 @@ export type Candidate = {
   safetyAvg: number | null;
   verifiedAt: Date | null;
   full: boolean;
+  distanceKm?: number; // to the searched place; set by place searches
 };
 export type RatingLabel = { kind: "verified" | "google" | "none"; value: number | null };
-export type Tag = "Shortest commute" | "Lowest rent" | "Top rated by residents" | "Best food" | "Safest";
+export type Tag = "Shortest commute" | "Closest" | "Lowest rent" | "Top rated by residents" | "Best food" | "Safest";
 export type Ranked<T extends Candidate> = T & { score: number; ratingLabel: RatingLabel; tags: Tag[] };
 
 // commute, budget, rating, food, safety
@@ -25,6 +26,7 @@ const WEIGHTS: Record<Priority, [number, number, number, number, number]> = {
   food: [0.25, 0.2, 0.15, 0.4, 0],
   safety: [0.25, 0.2, 0.15, 0, 0.4],
 };
+const NEAR_BALANCED: [number, number, number, number, number] = [0.8, 0.1, 0.1, 0, 0];
 const PRIOR = 3.5, PRIOR_WEIGHT = 5, RESIDENT_WEIGHT = 3, GOOGLE_CAP = 60, GOOGLE_UNKNOWN_COUNT = 10;
 const DAY = 86_400_000;
 
@@ -84,13 +86,13 @@ function label(c: Candidate): RatingLabel {
 }
 
 /** Tags for what a PG is best at in this list (ties included). Full PGs and single results get none; resident tags need 2+ reviews. */
-function tagsFor<T extends Candidate>(rows: T[]): Map<number, Tag[]> {
+function tagsFor<T extends Candidate>(rows: T[], near = false): Map<number, Tag[]> {
   const out = new Map<number, Tag[]>(rows.map((r) => [r.id, []]));
   const open = rows.filter((r) => !r.full);
   if (rows.length < 2) return out;
   const resident = open.filter((r) => r.reviewCount >= 2);
   const measures: [Tag, T[], (r: T) => number | null, "min" | "max"][] = [
-    ["Shortest commute", open, worst, "min"],
+    near ? ["Closest", open, (r) => r.distanceKm ?? null, "min"] : ["Shortest commute", open, worst, "min"],
     ["Lowest rent", open, (r) => r.rent, "min"],
     ["Top rated by residents", resident, (r) => r.verifiedAvg, "max"],
     ["Best food", resident, (r) => r.foodAvg, "max"],
@@ -108,16 +110,18 @@ function tagsFor<T extends Candidate>(rows: T[]): Map<number, Tag[]> {
   return out;
 }
 
-export function rankPgs<T extends Candidate>(rows: T[], o: { maxRent?: number; medianRent?: number; priority?: Priority; now?: Date } = {}): Ranked<T>[] {
+/** near: someone wants to live near a place, so distance to it takes the commute's place (and its tag becomes "Closest"). */
+export function rankPgs<T extends Candidate>(rows: T[], o: { maxRent?: number; medianRent?: number; priority?: Priority; now?: Date; near?: boolean } = {}): Ranked<T>[] {
   const priority = o.priority ?? "balanced";
-  const [wc, wb, wr, wf, ws] = WEIGHTS[priority];
+  // Living near a place: under "Balanced" distance leads (closest first unless far worse on price and rating); other priorities still re-weigh.
+  const [wc, wb, wr, wf, ws] = o.near && priority === "balanced" ? NEAR_BALANCED : WEIGHTS[priority];
   // The chosen measure is scored against this list, so "Commute" puts the shortest trip first even when all trips are short.
-  const commuteRel = priority === "commute" ? spread(rows.map(worst)) : null;
+  const commuteRel = o.near ? spread(rows.map((r) => r.distanceKm ?? null)) : priority === "commute" ? spread(rows.map(worst)) : null;
   const rentRel = priority === "price" ? spread(rows.map((r) => r.rent)) : null;
-  const tags = tagsFor(rows);
+  const tags = tagsFor(rows, o.near);
   return rows
     .map((r) => {
-      const commute = commuteRel ? commuteRel(worst(r)) : commuteScore(r.amMinutes, r.pmMinutes);
+      const commute = commuteRel ? commuteRel(o.near ? r.distanceKm ?? null : worst(r)) : commuteScore(r.amMinutes, r.pmMinutes);
       const budget = rentRel ? rentRel(r.rent) : budgetScore(r.rent, o.maxRent, o.medianRent);
       const parts = wc * commute + wb * budget + wr * ratingScore(r) + wf * categoryScore(r.foodAvg, r.reviewCount) + ws * categoryScore(r.safetyAvg, r.reviewCount);
       return { ...r, score: parts * freshness(r.verifiedAt, o.now), ratingLabel: label(r), tags: tags.get(r.id)! };

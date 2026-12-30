@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { pg as pgTable, techPark } from "@/db/schema";
 import { pgInput, savePg } from "./admin";
-import { filtersSchema, getPark, getPg, homePins, listParks, searchPgs } from "./queries";
+import { filtersSchema, getPark, getPg, homePins, listParks, searchAround, searchPgs } from "./queries";
 
 let infosys: number, whitefield: number;
 beforeAll(async () => {
@@ -145,4 +145,24 @@ test("an owner's listing stays hidden until verified, except to the admin", asyn
   expect(await getPg(id, { admin: true })).not.toBeNull();
   await (await getDb()).update(pgTable).set({ verifiedAt: new Date() }).where(eq(pgTable.id, id));
   expect(await getPg(id)).not.toBeNull();
+});
+
+test("searching around a point finds the same PGs as the park there, with estimated commutes", async () => {
+  const park = (await getPark(infosys))!;
+  const around = await searchAround({ lat: park.lat, lng: park.lng }, {});
+  expect(around.map((r) => r.id).sort()).toEqual((await searchPgs(infosys, {}))!.map((r) => r.id).sort());
+  expect(around.every((r) => r.commuteSource === "estimate" && r.amMinutes !== null && r.distanceKm > 0)).toBe(true);
+});
+
+test("living near a point puts the closest PG with space first", async () => {
+  const park = (await getPark(infosys))!;
+  const r = await searchAround({ lat: park.lat, lng: park.lng }, {}, { near: true });
+  const open = r.filter((x) => !x.full);
+  expect(r[0].distanceKm).toBe(Math.min(...open.map((x) => x.distanceKm)));
+  expect(r[0].tags).toContain("Closest");
+});
+
+test("a point with no PGs within 10 km gives an empty list", async () => {
+  const park = (await getPark(whitefield))!;
+  expect(await searchAround({ lat: park.lat, lng: park.lng }, {})).toEqual([]);
 });

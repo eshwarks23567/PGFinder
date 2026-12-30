@@ -47,6 +47,9 @@ async function ors(from: LatLng, to: LatLng): Promise<number> {
   return ((await res.json()).routes[0].summary.duration / 60) * 1.8; // free-flow time × Bengaluru peak factor
 }
 
+/** No traffic data: road distance taken as 1.4× the straight line, at 18 km/h (Bengaluru peak). */
+export const estimateMinutes = (from: LatLng, to: LatLng) => Math.round(((haversineKm(from, to) * 1.4) / 18) * 60);
+
 export async function travelMinutes(from: LatLng, to: LatLng, departAt: Date): Promise<{ minutes: number; source: Source }> {
   if (process.env.TOMTOM_KEY) {
     try { return { minutes: Math.round(await tomtom(from, to, departAt)), source: "tomtom" }; } catch (e) { console.warn(String(e)); }
@@ -54,7 +57,7 @@ export async function travelMinutes(from: LatLng, to: LatLng, departAt: Date): P
   if (process.env.ORS_KEY) {
     try { return { minutes: Math.round(await ors(from, to)), source: "ors" }; } catch (e) { console.warn(String(e)); }
   }
-  return { minutes: Math.round(((haversineKm(from, to) * 1.4) / 18) * 60), source: "estimate" };
+  return { minutes: estimateMinutes(from, to), source: "estimate" };
 }
 
 /** Computes missing or >30-day-old commute rows. Sequential on purpose: free-tier rate limits. */
