@@ -1,161 +1,30 @@
 // React Bits Carousel (https://reactbits.dev), MIT + Commons Clause, see LICENSE.md.
-// PG Finder: @hugeicons icons replaced with inline SVG (arrows) and nothing (demo items), so no dependency is added.
+// PG Finder: trimmed to the one path the photo slider uses: your own slides, slide effect, dots, light, no frame.
+// Kept: the spring, drag with momentum, horizontal wheel, keyboard, loop. Dropped: autoplay, other effects and
+// indicators, arrows, round cards, dark theme.
 'use client';
 
-import {
-  isValidElement,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactElement,
-  type ReactNode
-} from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 
 import './Carousel.css';
 
-export interface CarouselItem {
-  id?: string | number;
-  title?: ReactNode;
-  description?: ReactNode;
-  icon?: ReactNode;
-  image?: string;
-  alt?: string;
-}
-
-export type CarouselEntry = CarouselItem | string | ReactElement;
-
 export interface CarouselProps {
-  items?: CarouselEntry[];
-  baseWidth?: number | string;
+  items: ReactElement[];
   aspectRatio?: number;
-  peek?: number;
   gap?: number;
   radius?: number;
-  frame?: boolean;
-  effect?: 'tilt' | 'slide' | 'scale' | 'fade' | 'cube';
-  indicator?: 'dots' | 'bars' | 'counter' | 'none';
-  arrows?: boolean;
-  autoplay?: boolean;
-  autoplayDelay?: number;
-  pauseOnHover?: boolean;
   loop?: boolean;
   draggable?: boolean;
-  round?: boolean;
-  initialIndex?: number;
-  theme?: 'dark' | 'light';
-  onChange?: (index: number) => void;
-  className?: string;
-  style?: CSSProperties;
 }
 
-type Settings = {
-  count: number;
-  mode: string;
-  width: number;
-  bleed: number;
-  inset: number;
-  cardWidth: number;
-  span: number;
-  loop: boolean;
-  autoplay: boolean;
-  autoplayDelay: number;
-  pauseOnHover: boolean;
-  draggable: boolean;
-  bars: boolean;
-  shade: number;
-};
+type Settings = { count: number; width: number; bleed: number; inset: number; cardWidth: number; span: number; loop: boolean; draggable: boolean };
 
-type Drag = {
-  id: number;
-  x: number;
-  y: number;
-  p: number;
-  from: number;
-  moved: boolean;
-  samples: [number, number][];
-};
+type Drag = { id: number; x: number; y: number; p: number; from: number; moved: boolean; samples: [number, number][] };
 
-type Engine = {
-  goTo: (index: number) => void;
-  step: (direction: number, auto?: boolean) => void;
-  sync: () => void;
-};
+type Engine = { goTo: (index: number) => void; step: (direction: number) => void; sync: () => void };
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-const DEFAULT_ITEMS: CarouselItem[] = [
-  {
-    id: 1,
-    title: 'Swipe with momentum',
-    description: 'Fling the cards and they glide into place.',
-    icon: undefined
-  },
-  {
-    id: 2,
-    title: 'Autoplay with a timer',
-    description: 'The indicator fills up so people know what comes next.',
-    icon: undefined
-  },
-  {
-    id: 3,
-    title: 'Five transitions',
-    description: 'Tilt, slide, scale, fade or turn the cards like a cube.',
-    icon: undefined
-  },
-  {
-    id: 4,
-    title: 'Keyboard friendly',
-    description: 'Arrow keys, Home and End move between the cards.',
-    icon: undefined
-  },
-  {
-    id: 5,
-    title: 'Bring any content',
-    description: 'Pass text, images or your own components as cards.',
-    icon: undefined
-  }
-];
-
-const THEMES: Record<string, Record<string, string>> = {
-  dark: {
-    '--carousel-frame': 'rgba(38, 35, 46, 0.66)',
-    '--carousel-frame-edge': 'rgba(255, 255, 255, 0.08)',
-    '--carousel-frame-highlight': 'rgba(255, 255, 255, 0.07)',
-    '--carousel-frame-shadow': '0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5)',
-    '--carousel-tile': 'linear-gradient(180deg, #3a3644 0%, #27242f 100%)',
-    '--carousel-tile-edge': 'rgba(255, 255, 255, 0.07)',
-    '--carousel-tile-highlight': 'rgba(255, 255, 255, 0.12)',
-    '--carousel-tile-shadow': '0 4px 10px -4px rgba(0, 0, 0, 0.7)',
-    '--carousel-ink': '#f4f4f5',
-    '--carousel-muted': 'rgba(244, 244, 245, 0.6)',
-    '--carousel-faint': 'rgba(255, 255, 255, 0.22)',
-    '--carousel-soft': 'rgba(255, 255, 255, 0.42)',
-    '--carousel-badge': 'rgba(255, 255, 255, 0.08)',
-    '--carousel-hover': 'brightness(1.12)',
-    '--carousel-press': 'brightness(0.8)'
-  },
-  light: {
-    '--carousel-frame': 'rgba(240, 240, 243, 0.8)',
-    '--carousel-frame-edge': 'rgba(24, 24, 27, 0.07)',
-    '--carousel-frame-highlight': 'rgba(255, 255, 255, 0.95)',
-    '--carousel-frame-shadow': '0 22px 44px -22px rgba(24, 24, 27, 0.3), 0 6px 16px -10px rgba(24, 24, 27, 0.16)',
-    '--carousel-tile': 'linear-gradient(180deg, #ffffff 0%, #f6f6f8 100%)',
-    '--carousel-tile-edge': 'rgba(24, 24, 27, 0.08)',
-    '--carousel-tile-highlight': 'rgba(255, 255, 255, 1)',
-    '--carousel-tile-shadow': '0 4px 10px -5px rgba(24, 24, 27, 0.25)',
-    '--carousel-ink': '#27272a',
-    '--carousel-muted': 'rgba(39, 39, 42, 0.6)',
-    '--carousel-faint': 'rgba(24, 24, 27, 0.16)',
-    '--carousel-soft': 'rgba(24, 24, 27, 0.34)',
-    '--carousel-badge': 'rgba(24, 24, 27, 0.05)',
-    '--carousel-hover': 'brightness(0.97)',
-    '--carousel-press': 'brightness(0.92)'
-  }
-};
-
-const EFFECTS = ['tilt', 'slide', 'scale', 'fade', 'cube'];
 const STIFFNESS = 150;
 const DAMPING = 24;
 
@@ -180,159 +49,37 @@ const band = (value: number, max: number) => {
 
 const pose = (index: number, position: number, s: Settings) => {
   const offset = s.loop ? nearest(index - position, s.count) : index - position;
-  const distance = Math.abs(offset);
-  const near = Math.min(distance, 1);
-  const result = {
-    transform: 'none',
-    opacity: 1,
-    visible: true,
-    layer: 10 - Math.min(9, Math.round(distance * 2)),
-    shade: 0,
-    focus: 1
+  const x = offset * s.span;
+  return {
+    transform: `translate3d(${x}px, 0, 0)`,
+    visible: x > -(s.inset + s.cardWidth + 2) && x < s.width + s.bleed * 2 - s.inset + 2,
+    layer: 10 - Math.min(9, Math.round(Math.abs(offset) * 2))
   };
-  if (s.mode === 'fade') {
-    const half = Math.min(1, near * 2);
-    result.visible = distance < 1;
-    result.opacity = 1 - near * near * (3 - 2 * near);
-    result.transform = `scale(${1 - 0.04 * near})`;
-    result.focus = 1 - half * half * (3 - 2 * half);
-    return result;
-  }
-  if (s.mode === 'cube') {
-    const half = s.cardWidth / 2;
-    const turn = Math.sin(Math.PI * (position - Math.floor(position)));
-    result.visible = distance < 1;
-    result.transform = `scale(${1 - 0.12 * turn}) translateZ(${-half}px) rotateY(${clamp(offset, -1, 1) * 90}deg) translateZ(${half}px)`;
-    result.shade = near * s.shade;
-    return result;
-  }
-  let x = offset * s.span;
-  result.visible = x > -(s.inset + s.cardWidth + 2) && x < s.width + s.bleed * 2 - s.inset + 2;
-  result.focus = 1 - near * near * (3 - 2 * near);
-  if (s.mode === 'tilt') {
-    result.visible = result.visible && distance < 1;
-    result.transform = `translate3d(${x}px, 0, 0) rotateY(${-clamp(offset, -1, 1) * 90}deg)`;
-  } else if (s.mode === 'scale') {
-    x -= Math.sign(offset) * near * s.cardWidth * 0.06;
-    result.transform = `translate3d(${x}px, 0, 0) scale(${1 - 0.12 * near})`;
-    result.opacity = 1 - 0.5 * near;
-  } else {
-    result.transform = `translate3d(${x}px, 0, 0)`;
-  }
-  return result;
 };
 
-const keyOf = (item: CarouselEntry, index: number) => {
-  if (isValidElement(item)) return item.key ?? index;
-  if (typeof item === 'object' && item !== null && item.id != null) return item.id;
-  return index;
-};
-
-const Chevron = ({ flip = false }: { flip?: boolean }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{flip ? <path d="m15 5-7 7 7 7" /> : <path d="m9 5 7 7-7 7" />}</svg>
-);
-
-const Card = ({ item, round, compact }: { item: CarouselEntry; round: boolean; compact: boolean }) => {
-  if (isValidElement(item)) {
-    return (
-      <div className={`carousel-card is-custom${round ? ' is-round' : ''}`}>
-        {item}
-        <span className="carousel-card-rim" />
-      </div>
-    );
-  }
-  const {
-    image,
-    alt = '',
-    icon: mark,
-    title,
-    description
-  }: CarouselItem = typeof item === 'string' ? { image: item } : (item ?? {});
-  const text = Boolean(title || description);
-  return (
-    <div className={`carousel-card${image ? ' has-image' : ''}${round ? ' is-round' : ''}`}>
-      {image && <img className="carousel-image" src={image} alt={alt} draggable={false} decoding="async" />}
-      {image && text && <span className="carousel-scrim" />}
-      {mark && <span className="carousel-icon">{mark}</span>}
-      {text && (
-        <div className="carousel-text">
-          {title && <div className="carousel-title">{title}</div>}
-          {description && !compact && <p className="carousel-description">{description}</p>}
-        </div>
-      )}
-      <span className="carousel-card-rim" />
-    </div>
-  );
-};
-
-export default function Carousel({
-  items = DEFAULT_ITEMS,
-  baseWidth = 300,
-  aspectRatio = 1.25,
-  peek = 0,
-  gap = 16,
-  radius = 12,
-  frame = true,
-  effect = 'tilt',
-  indicator = 'dots',
-  arrows = false,
-  autoplay = false,
-  autoplayDelay = 3000,
-  pauseOnHover = false,
-  loop = false,
-  draggable = true,
-  round = false,
-  initialIndex = 0,
-  theme = 'dark',
-  onChange,
-  className = '',
-  style
-}: CarouselProps) {
+export default function Carousel({ items, aspectRatio = 1.25, gap = 16, radius = 12, loop = false, draggable = true }: CarouselProps) {
   const count = items.length;
-  const mode = EFFECTS.includes(effect) ? effect : 'tilt';
-  const stacked = mode === 'fade' || mode === 'cube';
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const shadeRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const fillRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const counterRef = useRef<HTMLSpanElement>(null);
   const engineRef = useRef<Engine | null>(null);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  const ratio = clamp(aspectRatio, 0.3, 4);
-  const maxWidth =
-    typeof baseWidth === 'number' && round && frame ? 20 + (baseWidth - 20) * Math.min(1, 1 / ratio) : baseWidth;
-  const [width, setWidth] = useState(typeof maxWidth === 'number' ? maxWidth - (frame ? 20 : 0) : 300);
-  const [active, setActive] = useState(() => clamp(Math.round(initialIndex), 0, Math.max(0, count - 1)));
-  const startRef = useRef(active);
-  const reportedRef = useRef(active);
-  const previousRef = useRef(active);
+  const [width, setWidth] = useState(300);
+  const [active, setActive] = useState(0);
 
-  const side = stacked || (round && frame) ? 0 : clamp(peek, 0, width * 0.2);
-  const slot = Math.max(40, width - side * 2);
-  const diameter = frame ? slot : Math.min(slot, slot / ratio);
-  const cardWidth = round ? diameter : slot;
-  const cardHeight = round ? diameter : slot / ratio;
-  const clipped = !frame && !stacked;
-  const bleed = clipped ? Math.round(Math.min(48, cardWidth * 0.12)) : 0;
+  const cardWidth = Math.max(40, width);
+  const cardHeight = cardWidth / clamp(aspectRatio, 0.3, 4);
+  const bleed = Math.round(Math.min(48, cardWidth * 0.12));
   const inset = bleed + (width - cardWidth) / 2;
   const settings: Settings = {
     count,
-    mode,
     width,
     bleed,
     inset,
     cardWidth,
     span: cardWidth + Math.max(0, gap),
     loop: loop && count > 1,
-    autoplay: autoplay && count > 1,
-    autoplayDelay: Math.max(600, autoplayDelay),
-    pauseOnHover,
-    draggable: draggable && count > 1,
-    bars: indicator === 'bars',
-    shade: theme === 'light' ? 0.3 : 0.6
+    draggable: draggable && count > 1
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -345,14 +92,10 @@ export default function Carousel({
 
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const state = {
-      p: startRef.current,
+      p: 0,
       v: 0,
-      target: startRef.current,
-      shown: startRef.current,
-      elapsed: 0,
-      hovered: false,
-      focused: false,
-      visible: true,
+      target: 0,
+      shown: 0,
       drag: null as Drag | null,
       wheeling: false,
       wheelTimer: 0 as number,
@@ -362,7 +105,7 @@ export default function Carousel({
     let raf = 0;
     let alive = true;
 
-    const unit = (s: Settings) => (s.mode === 'fade' || s.mode === 'cube' ? s.cardWidth : s.span);
+    const unit = (s: Settings) => s.span;
     const limit = (s: Settings, value: number) => (s.loop ? value : clamp(value, 0, s.count - 1));
 
     const apply = () => {
@@ -372,18 +115,8 @@ export default function Carousel({
         if (!slide) continue;
         const next = pose(i, state.p, s);
         slide.style.transform = next.transform;
-        slide.style.opacity = String(next.opacity);
         slide.style.visibility = next.visible ? 'visible' : 'hidden';
         slide.style.zIndex = String(next.layer);
-        slide.style.setProperty('--carousel-focus', String(next.focus));
-        const shade = shadeRefs.current[i];
-        if (shade) shade.style.opacity = String(next.shade);
-      }
-      if (!s.bars) return;
-      const progress = s.autoplay ? clamp(state.elapsed / s.autoplayDelay, 0, 1) : 1;
-      for (let i = 0; i < s.count; i++) {
-        const fill = fillRefs.current[i];
-        if (fill) fill.style.transform = `scaleX(${i < state.shown ? 1 : i === state.shown ? progress : 0})`;
       }
     };
 
@@ -395,14 +128,6 @@ export default function Carousel({
       state.shown = index;
       setActive(index);
     };
-
-    const paused = (s: Settings) =>
-      (s.pauseOnHover && state.hovered) ||
-      state.focused ||
-      Boolean(state.drag) ||
-      state.wheeling ||
-      !state.visible ||
-      document.hidden;
 
     const tick = (now: number) => {
       raf = 0;
@@ -434,11 +159,6 @@ export default function Carousel({
           state.p = state.target;
         }
       }
-      if (s.autoplay && !paused(s)) {
-        state.elapsed += dt * 1000;
-        if (state.elapsed >= s.autoplayDelay) step(1, true);
-        busy = true;
-      }
       apply();
       if (busy) raf = requestAnimationFrame(tick);
       else state.last = 0;
@@ -450,21 +170,16 @@ export default function Carousel({
 
     const moveTo = (target: number) => {
       state.target = target;
-      state.elapsed = 0;
       announce();
       apply();
       wake();
     };
 
-    const step = (direction: number, auto = false) => {
+    const step = (direction: number) => {
       const s = settingsRef.current;
       if (s.count < 2) return;
-      let next = Math.round(state.target) + direction;
-      if (!s.loop) {
-        if (auto && next > s.count - 1) next = 0;
-        next = clamp(next, 0, s.count - 1);
-      }
-      moveTo(next);
+      const next = Math.round(state.target) + direction;
+      moveTo(s.loop ? next : clamp(next, 0, s.count - 1));
     };
 
     const goTo = (index: number) => {
@@ -590,45 +305,11 @@ export default function Carousel({
       keys[event.key]();
     };
 
-    const onEnter = () => {
-      state.hovered = true;
-    };
-
-    const onLeave = () => {
-      state.hovered = false;
-      wake();
-    };
-
-    const onFocusIn = () => {
-      try {
-        state.focused = root.matches(':focus-visible') || Boolean(root.querySelector(':focus-visible'));
-      } catch {
-        state.focused = false;
-      }
-    };
-
-    const onFocusOut = (event: FocusEvent) => {
-      if (root.contains(event.relatedTarget as Node | null)) return;
-      state.focused = false;
-      wake();
-    };
-
-    const onVisibility = () => {
-      if (document.hidden) return;
-      state.last = 0;
-      wake();
-    };
-
     const resizeObserver = new ResizeObserver(entries => {
       const box = entries[entries.length - 1]?.contentRect;
       if (box) setWidth(Math.max(1, Math.round(box.width)));
     });
     resizeObserver.observe(stage);
-    const visibility = new IntersectionObserver(entries => {
-      state.visible = entries.some(entry => entry.isIntersecting);
-      if (state.visible) wake();
-    });
-    visibility.observe(root);
 
     viewport.addEventListener('pointerdown', onPointerDown);
     viewport.addEventListener('pointermove', onPointerMove);
@@ -637,11 +318,6 @@ export default function Carousel({
     viewport.addEventListener('click', onClickCapture, true);
     viewport.addEventListener('wheel', onWheel, { passive: false });
     root.addEventListener('keydown', onKeyDown);
-    root.addEventListener('mouseenter', onEnter);
-    root.addEventListener('mouseleave', onLeave);
-    root.addEventListener('focusin', onFocusIn);
-    root.addEventListener('focusout', onFocusOut);
-    document.addEventListener('visibilitychange', onVisibility);
 
     engineRef.current = {
       goTo,
@@ -665,7 +341,6 @@ export default function Carousel({
       window.clearTimeout(state.wheelTimer);
       engineRef.current = null;
       resizeObserver.disconnect();
-      visibility.disconnect();
       viewport.removeEventListener('pointerdown', onPointerDown);
       viewport.removeEventListener('pointermove', onPointerMove);
       viewport.removeEventListener('pointerup', onPointerUp);
@@ -673,11 +348,6 @@ export default function Carousel({
       viewport.removeEventListener('click', onClickCapture, true);
       viewport.removeEventListener('wheel', onWheel);
       root.removeEventListener('keydown', onKeyDown);
-      root.removeEventListener('mouseenter', onEnter);
-      root.removeEventListener('mouseleave', onLeave);
-      root.removeEventListener('focusin', onFocusIn);
-      root.removeEventListener('focusout', onFocusOut);
-      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
 
@@ -685,50 +355,60 @@ export default function Carousel({
     engineRef.current?.sync();
   });
 
-  useEffect(() => {
-    if (reportedRef.current === active) return;
-    reportedRef.current = active;
-    onChangeRef.current?.(active);
-  }, [active]);
+  const mask = edgeMask(inset);
 
-  useIsomorphicLayoutEffect(() => {
-    const previous = previousRef.current;
-    previousRef.current = active;
-    const counter = counterRef.current;
-    if (!counter?.animate || previous === active) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const delta = loop && count > 1 ? nearest(active - previous, count) : active - previous;
-    counter.animate(
-      [
-        { transform: `translateY(${delta > 0 ? 70 : -70}%)`, opacity: 0 },
-        { transform: 'translateY(0)', opacity: 1 }
-      ],
-      { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
-    );
-  }, [active, count, loop]);
-
-  const controls = count > 1 && (indicator !== 'none' || arrows);
-  const atStart = !settings.loop && active === 0;
-  const atEnd = !settings.loop && active === count - 1;
-  const perspective = mode === 'cube' ? `${Math.round(cardWidth * 2.6)}px` : mode === 'tilt' ? '1000px' : undefined;
-  const mask = clipped ? edgeMask(inset) : undefined;
-
-  const controlsNode = controls ? (
-    <div className="carousel-controls" style={{ width: cardWidth }}>
-      {arrows && (
-        <button
-          type="button"
-          className="carousel-arrow"
-          aria-label="Previous slide"
-          disabled={atStart}
-          onClick={() => engineRef.current?.step(-1)}
+  return (
+    <div
+      ref={rootRef}
+      className="carousel-container"
+      style={{ '--carousel-radius': `${Math.max(0, radius)}px` } as CSSProperties}
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Carousel"
+      tabIndex={0}
+    >
+      <div ref={stageRef} className="carousel-stage">
+        <div
+          ref={viewportRef}
+          className="carousel-viewport"
+          data-draggable={settings.draggable ? 'true' : undefined}
+          aria-live="polite"
+          style={{ height: cardHeight, marginInline: -bleed, overflowX: 'clip', maskImage: mask, WebkitMaskImage: mask }}
         >
-          <Chevron flip />
-        </button>
-      )}
+          {items.map((item, index) => {
+            const initial = pose(index, active, settings);
+            return (
+              <div
+                key={item.key ?? index}
+                ref={element => {
+                  slideRefs.current[index] = element;
+                }}
+                className="carousel-slide"
+                style={{
+                  left: inset,
+                  width: cardWidth,
+                  height: cardHeight,
+                  transform: initial.transform,
+                  visibility: initial.visible ? 'visible' : 'hidden',
+                  zIndex: initial.layer
+                }}
+                data-current={index === active ? 'true' : undefined}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${index + 1} of ${count}`}
+                onClick={() => {
+                  if (index !== active) engineRef.current?.goTo(index);
+                }}
+              >
+                <div className="carousel-card">{item}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
-      {indicator === 'dots' && (
-        <div className="carousel-dots">
+      {count > 1 && (
+        <div className="carousel-dots" style={{ width: cardWidth }}>
           {items.map((_, index) => (
             <button
               key={index}
@@ -743,142 +423,6 @@ export default function Carousel({
           ))}
         </div>
       )}
-
-      {indicator === 'bars' && (
-        <div className="carousel-bars">
-          {items.map((_, index) => (
-            <button
-              key={index}
-              type="button"
-              className="carousel-bar"
-              aria-label={`Go to slide ${index + 1}`}
-              aria-current={index === active ? 'true' : undefined}
-              onClick={() => engineRef.current?.goTo(index)}
-            >
-              <span className="carousel-bar-track">
-                <span
-                  ref={element => {
-                    fillRefs.current[index] = element;
-                  }}
-                  className="carousel-bar-fill"
-                  style={{
-                    transform: `scaleX(${index < active ? 1 : index === active && !settings.autoplay ? 1 : 0})`
-                  }}
-                />
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {indicator === 'counter' && (
-        <div className="carousel-counter">
-          <span ref={counterRef} className="carousel-counter-current">
-            {String(active + 1).padStart(2, '0')}
-          </span>
-          <span>/</span>
-          <span>{String(count).padStart(2, '0')}</span>
-        </div>
-      )}
-
-      {arrows && (
-        <button
-          type="button"
-          className="carousel-arrow"
-          aria-label="Next slide"
-          disabled={atEnd}
-          onClick={() => engineRef.current?.step(1)}
-        >
-          <Chevron />
-        </button>
-      )}
-    </div>
-  ) : null;
-  const inside = frame && !round;
-
-  return (
-    <div
-      ref={rootRef}
-      className={`carousel-container${frame ? ' has-frame' : ''}${round ? ' is-round' : ''}${className ? ` ${className}` : ''}`}
-      style={
-        {
-          ...(THEMES[theme] ?? THEMES.dark),
-          '--carousel-radius': `${round ? 9999 : Math.max(0, radius)}px`,
-          '--carousel-scale': clamp(cardWidth / 300, 0.86, 1),
-          width: typeof maxWidth === 'number' ? '100%' : maxWidth,
-          maxWidth: typeof maxWidth === 'number' ? maxWidth : undefined,
-          ...style
-        } as CSSProperties
-      }
-      role="region"
-      aria-roledescription="carousel"
-      aria-label="Carousel"
-      tabIndex={0}
-    >
-      <div ref={stageRef} className="carousel-stage">
-        <div
-          ref={viewportRef}
-          className="carousel-viewport"
-          data-draggable={settings.draggable ? 'true' : undefined}
-          aria-live={settings.autoplay ? 'off' : 'polite'}
-          style={{
-            height: cardHeight,
-            marginInline: bleed ? -bleed : undefined,
-            perspective,
-            overflowX: clipped ? 'clip' : 'visible',
-            maskImage: mask,
-            WebkitMaskImage: mask
-          }}
-        >
-          {items.map((item, index) => {
-            const initial = pose(index, active, settings);
-            return (
-              <div
-                key={keyOf(item, index)}
-                ref={element => {
-                  slideRefs.current[index] = element;
-                }}
-                className="carousel-slide"
-                style={
-                  {
-                    left: inset,
-                    width: cardWidth,
-                    height: cardHeight,
-                    transform: initial.transform,
-                    opacity: initial.opacity,
-                    visibility: initial.visible ? 'visible' : 'hidden',
-                    zIndex: initial.layer,
-                    '--carousel-focus': initial.focus
-                  } as CSSProperties
-                }
-                data-current={index === active ? 'true' : undefined}
-                role="group"
-                aria-roledescription="slide"
-                aria-label={`${index + 1} of ${count}`}
-                onClick={() => {
-                  if (index !== active) engineRef.current?.goTo(index);
-                }}
-              >
-                <Card item={item} round={round} compact={round && cardWidth < 240} />
-                {mode === 'cube' && (
-                  <span
-                    ref={element => {
-                      shadeRefs.current[index] = element;
-                    }}
-                    className="carousel-shade"
-                    style={{ opacity: initial.shade }}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {inside && controlsNode}
-        {frame && <span className="carousel-frame-rim" />}
-      </div>
-
-      {!inside && controlsNode}
     </div>
   );
 }

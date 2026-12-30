@@ -22,8 +22,7 @@ export function PgPhotos({ name, ids }: { name: string; ids: number[] }) {
   if (items.length === 1) return <div className="photos">{items[0]}</div>;
   return (
     <div className="photos">
-      <Carousel items={items} baseWidth="100%" aspectRatio={16 / 10} frame={false} effect="slide" indicator="dots"
-        loop draggable theme="light" radius={16} gap={12} />
+      <Carousel items={items} aspectRatio={16 / 10} loop radius={16} gap={12} />
     </div>
   );
 }

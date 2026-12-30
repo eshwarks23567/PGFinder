@@ -23,7 +23,7 @@ export function Meter({ minutes }: { minutes: number | null | undefined }) {
   if (minutes == null) return <div className="meter pending"><span className="min">Commute pending</span></div>;
   return (
     <div className="meter">
-      <span className="min" ref={ref}>{roll ? <CountUp to={minutes} mode="roll" duration={0.9} trigger="load" /> : minutes}</span>{" "}
+      <span className="min" ref={ref}>{roll ? <CountUp to={minutes} duration={0.9} /> : minutes}</span>{" "}
       <span className="unit">min at 9 am</span>
     </div>
   );
