@@ -294,6 +294,23 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 
 /* Area headings (home and waitlist) */
+/* Review form: React Bits Stepper on the app's tokens; scores as tappable 1-5 */
+.review-steps .stepper { --stepper-radius: var(--radius-l); font-family: inherit; max-width: 36rem; }
+.review-steps .stepper__button--next:disabled { opacity: 0.45; cursor: not-allowed; }
+.score { border: 0; padding: 0; margin: 0; }
+.score legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+.score-options { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.score-options label { position: relative; display: block; }
+.score-options input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.score-options span[aria-hidden] {
+  display: grid; place-items: center; height: 48px; border-radius: var(--radius-m); border: 1px solid var(--line-strong);
+  background: var(--card); font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+}
+.score-options input:checked + span { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+.score-options input:focus-visible + span { outline: 2px solid var(--emerald-ink); outline-offset: 2px; }
+.score-options label:active span[aria-hidden] { transform: scale(0.96); }
+
 /* Home hero: cycling park name in a yellow badge (the wordmark's), synced map */
 .home-title { font-size: clamp(2.25rem, 7vw, 3.75rem); line-height: 1.05; letter-spacing: -0.035em; text-wrap: balance; margin: 0; }
 .home-rotor { display: flex; max-width: 100%; margin-top: 8px; font-size: min(6.4vw, 2.75rem); letter-spacing: -0.03em; }

@@ -39,12 +39,14 @@ export function TabBar({ signedIn, admin }: { signedIn: boolean; admin: boolean 
   );
 }
 
-/** Phone top bar back button: PG page goes back to its park list, a park list back to all parks. */
+/** Phone top bar back button: review form goes back to its PG, a PG page to its park list, a park list to all parks. */
 export function BackButton() {
   const path = usePathname();
   const sp = useSearchParams();
   const list = backToList(sp.get("park"), sp.get("list"));
-  const target = path.startsWith("/pg/") ? (list ? { href: list, label: "PGs" } : { href: "/", label: "Parks" })
+  const review = path.match(/^\/pg\/(\d+)\/review/);
+  const target = review ? { href: `/pg/${review[1]}`, label: "PG" }
+    : path.startsWith("/pg/") ? (list ? { href: list, label: "PGs" } : { href: "/", label: "Parks" })
     : path.startsWith("/park/") ? { href: "/", label: "Parks" } : null;
   if (!target) return null;
   return (
