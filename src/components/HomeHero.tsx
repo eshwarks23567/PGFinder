@@ -41,7 +41,7 @@ export function HomeHero({ parks, pins }: { parks: Park[]; pins: HomePin[] }) {
           {parks.length > 0 && !reduced ? (
             <span className="home-rotor" aria-hidden="true">
               <RotatingText ref={rotator} texts={parks.map((p) => p.name)} auto={cycling && !held} rotationInterval={2800}
-                effect="slide" splitBy="words" staggerDuration={0.04} highlight highlightColor="#ffcf33"
+                staggerDuration={0.04} highlightColor="#ffcf33"
                 onNext={(n) => { setActive(n); setMoved(true); }} />
             </span>
           ) : <span className="home-rotor static" aria-hidden="true">your tech park</span>}

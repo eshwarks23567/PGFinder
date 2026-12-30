@@ -194,7 +194,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .photos .photo, .photo-placeholder { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius-l); background: var(--surface); }
 .photos .carousel-card .photo, .photos .carousel-card .photo-placeholder { height: 100%; border-radius: 0; }
 .photos .carousel-container { width: 100%; }
-.photos .carousel-viewport { height: auto !important; aspect-ratio: 16 / 10; } /* inline height starts from a 300px guess */
+.photos .carousel-stage { aspect-ratio: 16 / 10; } /* reserve the height before the slider measures itself */
+.photos .carousel-viewport { height: 100% !important; }
 .photo-placeholder { display: grid; place-items: center; border: 1px solid var(--line); }
 .photos > .photo-placeholder { aspect-ratio: 21 / 8; }
 .photo-placeholder span { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; color: var(--emerald-ink); background: var(--card); width: 5.5rem; height: 5.5rem; border-radius: 50%; display: grid; place-items: center; box-shadow: var(--shadow-s); }
@@ -334,8 +335,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .parks a[data-active] { background: rgb(16 133 95 / 0.07); }
 .parks a[data-active] .count { color: var(--emerald-ink); }
 .area { font-size: 0.875rem; font-weight: 600; color: var(--muted); letter-spacing: 0; margin: 24px 0 8px; }
-.choice-groups > fieldset + fieldset { margin-top: 16px; }
-legend.area { padding: 0; }
 
 /* Touch feel */
 html { -webkit-tap-highlight-color: transparent; }
@@ -412,10 +411,6 @@ html { -webkit-tap-highlight-color: transparent; }
   .parks { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 12px; background: none; border: 0; box-shadow: none; overflow: visible; }
   .parks li { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-l); box-shadow: var(--shadow-s); overflow: hidden; }
   .parks li + li { border-top: 1px solid var(--line); }
-  .choice-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 16px; }
-  .choice-groups > fieldset + fieldset { margin-top: 0; }
-  .choice-groups .area { margin-top: 0; }
-  form:has(.choice-groups) > label, form:has(.choice-groups) > .btn { max-width: 28rem; }
 }
 
 /* Map pins drop in one after another; the tapped pin grows and turns emerald */

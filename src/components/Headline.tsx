@@ -11,5 +11,5 @@ const noop = () => () => {};
 export function Headline({ text }: { text: string }) {
   const skip = useSyncExternalStore(noop, isLate, () => false);
   if (skip) return <h1 className="headline">{text}</h1>;
-  return <BlurText as="h1" className="headline" text={text} delay={60} stepDuration={0.3} blur={8} distance={12} trigger="load" />;
+  return <BlurText as="h1" className="headline" text={text} delay={60} stepDuration={0.3} blur={8} distance={12} />;
 }

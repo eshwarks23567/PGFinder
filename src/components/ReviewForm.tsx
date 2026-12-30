@@ -69,7 +69,7 @@ export function ReviewForm({ pgId }: { pgId: number }) {
       <p id="step-missing" className="step-missing small" role="status">{tried && !stepComplete(step, draft) ? MISSING[step] : ""}</p>
       {/* aria-disabled, not disabled: a disabled button drops keyboard focus; the click is blocked and the hint says why. */}
       <Stepper step={step} onStepChange={(n) => { setStep(n as 1 | 2 | 3 | 4); setTried(false); }} onFinalStepCompleted={submit}
-        indicator="numbers" transition={reduced ? "none" : "slide"} linear theme="light" accentColor="#10855f" frame={false} width="100%"
+        transition={reduced ? "none" : "slide"} linear accentColor="#10855f" width="100%"
         nextButtonText="Next" completeButtonText={state === "sending" ? "Sending review" : "Send review"}
         nextButtonProps={{
           "aria-disabled": !ready || undefined,

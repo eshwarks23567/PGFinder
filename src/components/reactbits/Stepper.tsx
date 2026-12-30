@@ -1,5 +1,6 @@
 // React Bits Stepper (https://reactbits.dev), MIT + Commons Clause, see LICENSE.md.
-// PG Finder: @hugeicons icons replaced with inline SVG, so no dependency is added.
+// PG Finder: @hugeicons icons replaced with inline SVG, so no dependency is added. Trimmed to the one path the app
+// uses: controlled, horizontal, numbered, light, frameless, slide or no transition.
 'use client';
 
 import {
@@ -11,7 +12,6 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type CSSProperties,
-  type HTMLAttributes,
   type ReactElement,
   type ReactNode
 } from 'react';
@@ -23,46 +23,22 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
 export interface StepProps {
   children?: ReactNode;
   title?: ReactNode;
-  description?: ReactNode;
-  icon?: ReactNode;
 }
 
-interface StepIndicatorProps {
-  step: number;
-  currentStep: number;
-  onStepClick: (step: number) => void;
-}
-
-interface StepperProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className' | 'style'> {
+interface StepperProps {
   children?: ReactNode;
-  step?: number;
-  initialStep?: number;
+  step: number;
   onStepChange?: (step: number) => void;
   onFinalStepCompleted?: () => void;
-  indicator?: 'numbers' | 'dots' | 'bars';
-  orientation?: 'horizontal' | 'vertical';
-  transition?: 'slide' | 'fade' | 'none';
+  transition?: 'slide' | 'none';
   linear?: boolean;
-  disableStepIndicators?: boolean;
-  renderStepIndicator?: (props: StepIndicatorProps) => ReactNode;
-  showFooter?: boolean;
   backButtonText?: string;
   nextButtonText?: string;
   completeButtonText?: string;
-  backButtonProps?: ButtonHTMLAttributes<HTMLButtonElement>;
   nextButtonProps?: ButtonHTMLAttributes<HTMLButtonElement>;
-  completedContent?: ReactNode;
-  theme?: 'dark' | 'light';
   accentColor?: string;
-  frame?: boolean;
-  radius?: number;
+  accentInk?: string;
   width?: number | string;
-  className?: string;
-  stepCircleContainerClassName?: string;
-  stepContainerClassName?: string;
-  contentClassName?: string;
-  footerClassName?: string;
-  style?: CSSProperties;
 }
 
 interface View {
@@ -72,51 +48,23 @@ interface View {
   id: number;
 }
 
-const THEMES: Record<string, Record<string, string>> = {
-  dark: {
-    '--stepper-frame': 'rgba(38, 35, 46, 0.66)',
-    '--stepper-frame-edge': 'rgba(255, 255, 255, 0.08)',
-    '--stepper-frame-highlight': 'rgba(255, 255, 255, 0.07)',
-    '--stepper-frame-shadow': '0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5)',
-    '--stepper-tile': 'linear-gradient(180deg, #3a3644 0%, #27242f 100%)',
-    '--stepper-tile-edge': 'rgba(255, 255, 255, 0.07)',
-    '--stepper-tile-highlight': 'rgba(255, 255, 255, 0.12)',
-    '--stepper-tile-shadow': '0 4px 10px -4px rgba(0, 0, 0, 0.7)',
-    '--stepper-well': 'rgba(255, 255, 255, 0.07)',
-    '--stepper-track': 'rgba(255, 255, 255, 0.1)',
-    '--stepper-ink': '#f4f4f5',
-    '--stepper-muted': 'rgba(244, 244, 245, 0.55)',
-    '--stepper-faint': 'rgba(255, 255, 255, 0.22)',
-    '--stepper-ring': 'rgba(244, 244, 245, 0.3)',
-    '--stepper-solid': '#f4f4f5',
-    '--stepper-solid-ink': '#18181b',
-    '--stepper-hover': 'brightness(1.12)',
-    '--stepper-hover-fill': 'rgba(255, 255, 255, 0.04)',
-    '--stepper-solid-hover': 'brightness(0.9)',
-    '--stepper-press': 'brightness(0.85)'
-  },
-  light: {
-    '--stepper-frame': 'rgba(240, 240, 243, 0.8)',
-    '--stepper-frame-edge': 'rgba(24, 24, 27, 0.07)',
-    '--stepper-frame-highlight': 'rgba(255, 255, 255, 0.95)',
-    '--stepper-frame-shadow': '0 22px 44px -22px rgba(24, 24, 27, 0.3), 0 6px 16px -10px rgba(24, 24, 27, 0.16)',
-    '--stepper-tile': 'linear-gradient(180deg, #ffffff 0%, #f6f6f8 100%)',
-    '--stepper-tile-edge': 'rgba(24, 24, 27, 0.08)',
-    '--stepper-tile-highlight': 'rgba(255, 255, 255, 1)',
-    '--stepper-tile-shadow': '0 4px 10px -5px rgba(24, 24, 27, 0.25)',
-    '--stepper-well': 'rgba(24, 24, 27, 0.05)',
-    '--stepper-track': 'rgba(24, 24, 27, 0.08)',
-    '--stepper-ink': '#27272a',
-    '--stepper-muted': 'rgba(39, 39, 42, 0.55)',
-    '--stepper-faint': 'rgba(24, 24, 27, 0.16)',
-    '--stepper-ring': 'rgba(24, 24, 27, 0.28)',
-    '--stepper-solid': '#27272a',
-    '--stepper-solid-ink': '#ffffff',
-    '--stepper-hover': 'brightness(0.97)',
-    '--stepper-hover-fill': 'rgba(24, 24, 27, 0.035)',
-    '--stepper-solid-hover': 'brightness(1.3)',
-    '--stepper-press': 'brightness(0.92)'
-  }
+const LIGHT: Record<string, string> = {
+  '--stepper-tile': 'linear-gradient(180deg, #ffffff 0%, #f6f6f8 100%)',
+  '--stepper-tile-edge': 'rgba(24, 24, 27, 0.08)',
+  '--stepper-tile-highlight': 'rgba(255, 255, 255, 1)',
+  '--stepper-tile-shadow': '0 4px 10px -5px rgba(24, 24, 27, 0.25)',
+  '--stepper-well': 'rgba(24, 24, 27, 0.05)',
+  '--stepper-track': 'rgba(24, 24, 27, 0.08)',
+  '--stepper-ink': '#27272a',
+  '--stepper-muted': 'rgba(39, 39, 42, 0.55)',
+  '--stepper-faint': 'rgba(24, 24, 27, 0.16)',
+  '--stepper-ring': 'rgba(24, 24, 27, 0.28)',
+  '--stepper-solid': '#27272a',
+  '--stepper-solid-ink': '#ffffff',
+  '--stepper-hover': 'brightness(0.97)',
+  '--stepper-hover-fill': 'rgba(24, 24, 27, 0.035)',
+  '--stepper-solid-hover': 'brightness(1.3)',
+  '--stepper-press': 'brightness(0.92)'
 };
 
 const SPRING =
@@ -125,19 +73,6 @@ const SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const size = (value: number | string) => (typeof value === 'number' ? `${value}px` : value);
-
-const readableOn = (color: string) => {
-  let hex = String(color || '')
-    .trim()
-    .replace('#', '');
-  if (hex.length === 3) hex = hex.replace(/./g, c => c + c);
-  if (!/^[0-9a-f]{6}$/i.test(hex)) return '#ffffff';
-  const [r, g, b] = [0, 2, 4].map(index => {
-    const c = parseInt(hex.slice(index, index + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#18181b' : '#ffffff';
-};
 
 const ease = () =>
   typeof CSS !== 'undefined' && CSS.supports?.('transition-timing-function', 'linear(0, 1)')
@@ -172,48 +107,25 @@ export function Step({ children }: StepProps) {
 export default function Stepper({
   children,
   step,
-  initialStep = 1,
   onStepChange = () => {},
   onFinalStepCompleted = () => {},
-  indicator = 'numbers',
-  orientation = 'horizontal',
   transition = 'slide',
   linear = false,
-  disableStepIndicators = false,
-  renderStepIndicator,
-  showFooter = true,
   backButtonText = 'Back',
   nextButtonText = 'Continue',
   completeButtonText = 'Complete',
-  backButtonProps = {},
   nextButtonProps = {},
-  completedContent,
-  theme = 'dark',
   accentColor,
-  frame = true,
-  radius = 24,
-  width = 440,
-  className = '',
-  stepCircleContainerClassName = '',
-  stepContainerClassName = '',
-  contentClassName = '',
-  footerClassName = '',
-  style,
-  ...rest
+  accentInk = '#ffffff',
+  width = 440
 }: StepperProps) {
   const steps = Children.toArray(children).filter(isValidElement) as ReactElement<StepProps>[];
   const total = steps.length;
-  const controlled = typeof step === 'number';
-  const [internal, setInternal] = useState(initialStep);
-  const current = clamp(Math.round(controlled ? step : internal), 1, total + 1);
+  const current = clamp(Math.round(step), 1, total + 1);
   const completed = current > total;
-  const vertical = orientation === 'vertical';
-  const kind = vertical ? 'numbers' : indicator;
   const labelled = steps.some(entry => entry.props.title);
 
-  const [compact, setCompact] = useState(false);
   const [tight, setTight] = useState(false);
-  const rail = vertical && !compact;
   const [reached, setReached] = useState(current);
   if (current > reached) setReached(current);
 
@@ -239,22 +151,19 @@ export default function Stepper({
   const go = (target: number) => {
     const next = clamp(target, 1, total + 1);
     if (next === current) return;
-    if (!controlled) setInternal(next);
     if (next > total) onFinalStepCompleted();
     else onStepChange(next);
   };
 
   const reachable = (number: number) =>
-    !disableStepIndicators && number !== current && (!linear || number <= Math.min(reached, total));
+    number !== current && (!linear || number <= Math.min(reached, total));
 
   useIsomorphicLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const measure = () => {
-      const folded = vertical && root.clientWidth < 520;
-      setCompact(folded);
       const track = trackRef.current;
-      if (!track || !labelled || (vertical && !folded)) {
+      if (!track || !labelled) {
         setTight(false);
         return;
       }
@@ -277,7 +186,7 @@ export default function Stepper({
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     return () => observer.disconnect();
-  }, [vertical, labelled, frame, total, kind]);
+  }, [labelled, total]);
 
   useIsomorphicLayoutEffect(() => {
     const viewport = viewportRef.current;
@@ -314,7 +223,7 @@ export default function Stepper({
         easing: reduced ? SETTLE : spring
       });
     }
-    const axis = vertical ? 'Y' : 'X';
+    const axis = 'X';
     const shift = mode === 'slide' ? 36 : 0;
     if (pane) {
       if (shift) {
@@ -363,84 +272,28 @@ export default function Stepper({
     const observer = new ResizeObserver(() => place(false));
     observer.observe(track);
     return () => observer.disconnect();
-  }, [current, total, completed, kind, labelled, vertical, compact, tight]);
+  }, [current, total, completed, labelled, tight]);
 
-  const paneContent = (number: number) => (number > total ? (completedContent ?? null) : steps[number - 1]);
+  const paneContent = (number: number) => (number > total ? null : steps[number - 1]);
   const accentVars: Record<string, string> = accentColor
-    ? { '--stepper-solid': accentColor, '--stepper-solid-ink': readableOn(accentColor) }
+    ? { '--stepper-solid': accentColor, '--stepper-solid-ink': accentInk }
     : {};
 
   const badge = (entry: ReactElement<StepProps>, number: number, status: 'complete' | 'active' | 'upcoming') => (
     <span className="stepper__badge" data-status={status}>
-      {status === 'complete' ? (
-        <Check />
-      ) : entry.props.icon ? (
-        <span className="stepper__glyph">{entry.props.icon}</span>
-      ) : (
-        number
-      )}
+      {status === 'complete' ? <Check /> : number}
     </span>
   );
 
   const header = () => {
-    if (kind === 'dots') {
-      return (
-        <div className="stepper__dots">
-          {steps.map((entry, index) => {
-            const number = index + 1;
-            const status = completed || number < current ? 'complete' : number === current ? 'active' : 'upcoming';
-            return (
-              <button
-                key={number}
-                type="button"
-                className="stepper__dot"
-                data-status={status}
-                aria-label={entry.props.title ? `Step ${number}: ${entry.props.title}` : `Step ${number}`}
-                aria-current={number === current ? 'step' : undefined}
-                disabled={!reachable(number)}
-                onClick={() => go(number)}
-              >
-                <span className="stepper__dot-mark" data-status={status} />
-              </button>
-            );
-          })}
-        </div>
-      );
-    }
-    if (kind === 'bars') {
-      return (
-        <div className="stepper__bars">
-          {steps.map((entry, index) => {
-            const number = index + 1;
-            const filled = completed || number <= current;
-            return (
-              <button
-                key={number}
-                type="button"
-                className="stepper__bar"
-                data-status={completed || number < current ? 'complete' : number === current ? 'active' : 'upcoming'}
-                aria-label={entry.props.title ? `Step ${number}: ${entry.props.title}` : `Step ${number}`}
-                aria-current={number === current ? 'step' : undefined}
-                disabled={!reachable(number)}
-                onClick={() => go(number)}
-              >
-                <span className="stepper__bar-track">
-                  <span className="stepper__bar-fill" data-filled={filled ? '' : undefined} />
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      );
-    }
     return (
-      <div ref={trackRef} className="stepper__track" data-layout={rail ? 'rail' : 'row'}>
+      <div ref={trackRef} className="stepper__track" data-layout="row">
         <span ref={gliderRef} className="stepper__glider" aria-hidden="true" />
         {steps.map((entry, index) => {
           const number = index + 1;
           const status = completed || number < current ? 'complete' : number === current ? 'active' : 'upcoming';
           const title = entry.props.title;
-          const text = title && !(tight && !rail) && (
+          const text = title && !tight && (
             <span className="stepper__text">
               <span
                 ref={element => {
@@ -451,22 +304,11 @@ export default function Stepper({
               >
                 {title}
               </span>
-              {rail && entry.props.description && (
-                <span className="stepper__description">{entry.props.description}</span>
-              )}
             </span>
           );
           const ref = (element: HTMLElement | null) => {
             markerRefs.current[index] = element;
           };
-          if (renderStepIndicator) {
-            return (
-              <div key={number} ref={ref} className="stepper__segment" data-status={status}>
-                {renderStepIndicator({ step: number, currentStep: current, onStepClick: clicked => go(clicked) })}
-                {text}
-              </div>
-            );
-          }
           return (
             <button
               key={number}
@@ -490,31 +332,26 @@ export default function Stepper({
 
   const isLast = current === total;
   const nextLabel = isLast ? completeButtonText : nextButtonText;
-  const { className: backClass = '', onClick: onBackClick, ...backRest } = backButtonProps;
-  const { className: nextClass = '', onClick: onNextClick, ...nextRest } = nextButtonProps;
+  const { onClick: onNextClick, ...nextRest } = nextButtonProps;
 
   return (
     <div
-      {...rest}
       ref={rootRef}
-      className={`stepper stepper--${rail ? 'vertical' : 'horizontal'}${frame ? ' stepper--framed' : ''} ${stepCircleContainerClassName} ${className}`
-        .replace(/\s+/g, ' ')
-        .trim()}
+      className="stepper stepper--horizontal"
       data-completed={completed ? '' : undefined}
       style={
         {
-          ...(THEMES[theme] ?? THEMES.dark),
-          '--stepper-radius': `${Math.max(0, radius)}px`,
+          ...LIGHT,
+          '--stepper-radius': '24px',
           '--stepper-spring': SPRING,
           '--stepper-width': size(width),
-          ...accentVars,
-          ...style
+          ...accentVars
         } as CSSProperties
       }
     >
-      <div className={`stepper__header stepper__header--${kind} ${stepContainerClassName}`.trim()}>{header()}</div>
+      <div className="stepper__header stepper__header--numbers">{header()}</div>
       <div className="stepper__body">
-        <div ref={viewportRef} className={`stepper__viewport ${contentClassName}`.trim()} aria-live="polite">
+        <div ref={viewportRef} className="stepper__viewport" aria-live="polite">
           {view.previous !== null && (
             <div key={view.id - 1} ref={leavingRef} className="stepper__pane stepper__pane--leaving" aria-hidden="true">
               {paneContent(view.previous)}
@@ -524,24 +361,19 @@ export default function Stepper({
             {paneContent(view.step)}
           </div>
         </div>
-        {showFooter && (
-          <div
+        <div
             className="stepper__footer-wrap"
             data-hidden={completed ? '' : undefined}
             aria-hidden={completed ? true : undefined}
           >
             <div className="stepper__footer-clip">
-              <div className={`stepper__footer ${footerClassName}`.trim()}>
+              <div className="stepper__footer">
                 <button
                   type="button"
-                  {...backRest}
-                  className={`stepper__button stepper__button--back ${backClass}`.trim()}
+                  className="stepper__button stepper__button--back"
                   data-hidden={current <= 1 ? '' : undefined}
-                  tabIndex={completed ? -1 : backRest.tabIndex}
-                  onClick={event => {
-                    onBackClick?.(event);
-                    if (!event.defaultPrevented) go(current - 1);
-                  }}
+                  tabIndex={completed ? -1 : undefined}
+                  onClick={() => go(current - 1)}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
                   <span>{backButtonText}</span>
@@ -549,7 +381,7 @@ export default function Stepper({
                 <button
                   type="button"
                   {...nextRest}
-                  className={`stepper__button stepper__button--next ${nextClass}`.trim()}
+                  className="stepper__button stepper__button--next"
                   tabIndex={completed ? -1 : nextRest.tabIndex}
                   onClick={event => {
                     onNextClick?.(event);
@@ -562,9 +394,7 @@ export default function Stepper({
               </div>
             </div>
           </div>
-        )}
       </div>
-      {frame && <span className="stepper__rim" aria-hidden="true" />}
     </div>
   );
 }
