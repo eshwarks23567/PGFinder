@@ -7,6 +7,7 @@ import { Headline } from "@/components/Headline";
 import { Meter } from "@/components/Meter";
 import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
+import { RankPing } from "@/components/RankPing";
 import { RevealItem } from "@/components/Reveal";
 import { TopbarTitle } from "@/components/AppNav";
 import { getDb } from "@/db";
@@ -165,6 +166,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
             <PgMap tall park={parkPoint} pins={pins} />
           ) : (
             <ol className="results">
+              <RankPing event="view" n={Math.min(results.length, 50)} k={listQs} />
               {results.map((r, i) => (
                 <ViewTransition key={r.id} enter={ON_FILTER} exit={ON_FILTER} update={ON_FILTER} default="none">
                 <RevealItem style={{ "--i": i } as React.CSSProperties}>

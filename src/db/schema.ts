@@ -102,3 +102,11 @@ export const visit = pgTable("visit", {
   day: date().notNull(),
   visitorId: text().notNull(),
 }, (t) => [primaryKey({ columns: [t.day, t.visitorId] })]);
+
+/** Counts by list position, for tuning the ranking: no visitor, IP or PG is stored (lib/rankStats.ts). */
+export const rankStat = pgTable("rank_stat", {
+  position: integer().primaryKey(),
+  views: integer().notNull().default(0),
+  opens: integer().notNull().default(0),
+  contacts: integer().notNull().default(0),
+});

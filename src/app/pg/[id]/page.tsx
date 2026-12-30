@@ -7,6 +7,7 @@ import { Meter } from "@/components/Meter";
 import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
 import { PgPhotos } from "@/components/PgPhotos";
+import { RankPing } from "@/components/RankPing";
 import { TopbarTitle } from "@/components/AppNav";
 import { genderText, rupees, verifiedText } from "@/lib/format";
 import { backToList } from "@/lib/chips";
@@ -21,6 +22,8 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
   const { pg, rooms, photoIds, commutes, reviews, averages } = d;
   const sp = await searchParams;
   const parkId = Number(sp.park) || 0;
+  const pos = Number(sp.pos);
+  const fromList = Number.isInteger(pos) && pos >= 1 && pos <= 50 ? pos : undefined; // opened from a list card
   const park = parkId ? await getPark(parkId) : null;
 
   const byPark = new Map<number, { park: string; am?: number; pm?: number; estimated: boolean }>();
@@ -40,6 +43,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
   return (
     <PageTransition>
     <TopbarTitle>{pg.name}</TopbarTitle>
+    {fromList && <RankPing event="open" n={fromList} />}
     <div>
       {park?.status === "live" && <p className="back no-print"><Link href={backToList(String(park.id), typeof sp.list === "string" ? sp.list : null)!} transitionTypes={["nav-back"]}>Back to PGs near {park.name}</Link></p>}
       <PgPhotos name={pg.name} ids={photoIds} />
@@ -145,7 +149,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
 
       </div>
       <aside className="pg-side">
-        <ContactButtons pgId={pg.id} ownerListed={pg.phonePublic} fromRent={fromRent} />
+        <ContactButtons pgId={pg.id} ownerListed={pg.phonePublic} fromRent={fromRent} pos={fromList} />
       </aside>
       </div>
     </div>

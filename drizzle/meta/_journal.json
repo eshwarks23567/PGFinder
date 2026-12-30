@@ -8,6 +8,13 @@
       "when": 1797865569771,
       "tag": "0000_bumpy_microchip",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798634875414,
+      "tag": "0001_youthful_monster_badoon",
+      "breakpoints": true
     }
   ]
 }

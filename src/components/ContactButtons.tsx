@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { rupees } from "@/lib/format";
 
-export function ContactButtons({ pgId, ownerListed, fromRent }: { pgId: number; ownerListed: boolean; fromRent: number | null }) {
+export function ContactButtons({ pgId, ownerListed, fromRent, pos }: { pgId: number; ownerListed: boolean; fromRent: number | null; pos?: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -10,7 +10,7 @@ export function ContactButtons({ pgId, ownerListed, fromRent }: { pgId: number; 
     setBusy(true);
     setError("");
     const res = await fetch(`/api/pgs/${pgId}/leads`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channel }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channel, pos }),
     });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
