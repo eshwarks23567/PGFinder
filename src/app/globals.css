@@ -188,8 +188,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 /* PG detail */
 .back { margin: 16px 0 0; font-size: 0.9375rem; }
-.photos { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 16px -20px 0; padding: 0 20px; }
-.photos img { height: 14rem; width: auto; border-radius: var(--radius-l); scroll-snap-align: start; }
+.photos { margin-top: 16px; max-width: 44rem; }
+.photos .photo, .photo-placeholder { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius-l); background: var(--surface); }
+.photos .carousel-card .photo, .photos .carousel-card .photo-placeholder { height: 100%; border-radius: 0; }
+.photo-placeholder { display: grid; place-items: center; border: 1px solid var(--line); }
+.photos > .photo-placeholder { aspect-ratio: 21 / 8; }
+.photo-placeholder span { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; color: var(--emerald-ink); background: var(--card); width: 5.5rem; height: 5.5rem; border-radius: 50%; display: grid; place-items: center; box-shadow: var(--shadow-s); }
 .pg-head { padding-top: 24px; }
 .pg-head p { margin: 4px 0 0; }
 .rating-line { font-weight: 600; }

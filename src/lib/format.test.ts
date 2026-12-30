@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { groupByCluster, ratingText, rupees, shortRupees, verifiedText } from "./format";
+import { groupByCluster, ratingText, rupees, shortRupees, verifiedText, initials } from "./format";
 
 const now = new Date("2026-12-21T12:00:00Z");
 test("verified text", () => {
@@ -24,4 +24,10 @@ test("short rupees for map pins", () => {
 test("groups parks by area in first-seen order", () => {
   const g = groupByCluster([{ cluster: "B", n: 1 }, { cluster: "A", n: 2 }, { cluster: "B", n: 3 }]);
   expect(g).toEqual([["B", [{ cluster: "B", n: 1 }, { cluster: "B", n: 3 }]], ["A", [{ cluster: "A", n: 2 }]]]);
+});
+
+test("initials take the first letters of the first two words", () => {
+  expect(initials("Sample PG 1")).toBe("SP");
+  expect(initials("  sunrise  ")).toBe("S");
+  expect(initials("")).toBe("PG");
 });

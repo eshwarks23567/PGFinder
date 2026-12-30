@@ -6,6 +6,7 @@ import { GoogleReviews } from "@/components/GoogleReviews";
 import { Meter } from "@/components/Meter";
 import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
+import { PgPhotos } from "@/components/PgPhotos";
 import { TopbarTitle } from "@/components/AppNav";
 import { genderText, rupees, verifiedText } from "@/lib/format";
 import { backToList } from "@/lib/chips";
@@ -41,12 +42,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
     <TopbarTitle>{pg.name}</TopbarTitle>
     <div>
       {park?.status === "live" && <p className="back no-print"><Link href={backToList(String(park.id), typeof sp.list === "string" ? sp.list : null)!} transitionTypes={["nav-back"]}>Back to PGs near {park.name}</Link></p>}
-      {photoIds.length > 0 && (
-        <div className="photos">
-          {/* eslint-disable-next-line @next/next/no-img-element -- plain img: next/image optimisation uses Vercel free-tier quota */}
-          {photoIds.map((id, i) => <img key={id} src={`/api/photos/${id}`} alt={`${pg.name}, photo ${i + 1}`} />)}
-        </div>
-      )}
+      <PgPhotos name={pg.name} ids={photoIds} />
       <div className="pg-layout">
       <div className="pg-main">
       <section className="pg-head">

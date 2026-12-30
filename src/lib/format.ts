@@ -25,3 +25,7 @@ export function groupByCluster<T extends { cluster: string }>(parks: T[]): [stri
   for (const p of parks) groups.set(p.cluster, [...(groups.get(p.cluster) ?? []), p]);
   return [...groups];
 }
+
+/** "Sample PG 1" → "SP": the photo placeholder's letters. */
+export const initials = (name: string) =>
+  name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "PG";
