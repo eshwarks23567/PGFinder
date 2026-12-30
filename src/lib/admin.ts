@@ -1,4 +1,4 @@
-import { count, countDistinct, eq, gte, isNotNull } from "drizzle-orm";
+import { count, countDistinct, desc, eq, gte, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { lead, pg, review, room, techPark, visit, waitlist } from "@/db/schema";
@@ -63,6 +63,13 @@ export async function savePg(id: number | null, input: PgInput, extra: { source?
     await tx.insert(room).values(rooms.map((r) => ({ ...r, pgId: pgId! })));
     return pgId;
   });
+}
+
+/** PGs nobody has checked yet (owner listings, imports, admin drafts), newest first. */
+export async function waitingPgs() {
+  const db = await getDb();
+  return db.select({ id: pg.id, name: pg.name, source: pg.source, createdAt: pg.createdAt })
+    .from(pg).where(isNull(pg.verifiedAt)).orderBy(desc(pg.createdAt));
 }
 
 export async function markVerified(id: number): Promise<void> {

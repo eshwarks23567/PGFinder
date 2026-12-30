@@ -26,6 +26,9 @@ export default async function EditPg({ params, searchParams }: PageProps<"/admin
     <>
       <h1>{p ? p.name : "Add a PG"}</h1>
       {p && <p className="small">{verifiedText(p.verifiedAt)}. <Link href={`/pg/${p.id}`}>View public page</Link></p>}
+      {/* submittedBy is the account id, which is the owner's lowercased email. */}
+      {p?.source === "owner" && <p className="small">Listed by an owner ({p.submittedBy ?? "account deleted"})</p>}
+      {p?.source === "import" && <p className="small">Imported</p>}
       {typeof q.error === "string" && <p className="error" role="alert">{q.error}</p>}
       {q.saved && <p className="notice" role="status">Saved.</p>}
       {typeof q.google === "string" && <p className="notice" role="status">Linked to Google Maps place: {q.google}. If that&apos;s the wrong place, unlink it below.</p>}

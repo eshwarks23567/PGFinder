@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { lead, pg, room, visit } from "@/db/schema";
-import { metrics, pgInput, savePg } from "./admin";
+import { metrics, pgInput, savePg, waitingPgs } from "./admin";
 
 vi.mock("@/auth", () => ({ currentUser: async () => ({ id: "x@y.com", email: "x@y.com", name: "" }) }));
 
@@ -63,4 +63,17 @@ test("proof files are hidden from non-admins", async () => {
   const res = await GET(new Request("http://x/api/admin/proof/1"), { params: Promise.resolve({ id: "1" }) });
   expect(res.status).toBe(404);
   vi.unstubAllEnvs();
+});
+
+test("unverified PGs wait for a check, newest first, with where they came from", async () => {
+  const older = await savePg(null, pgInput.parse({ ...valid, name: "Older Waiting" }), { source: "import" });
+  const newer = await savePg(null, pgInput.parse({ ...valid, name: "Newer Waiting" }), { source: "owner" });
+  const db = await getDb();
+  await db.update(pg).set({ createdAt: new Date(Date.now() - 60_000) }).where(eq(pg.id, older));
+  const waiting = await waitingPgs();
+  const ids = waiting.map((w) => w.id);
+  expect(ids.indexOf(newer)).toBeLessThan(ids.indexOf(older));
+  expect(waiting.find((w) => w.id === newer)).toMatchObject({ name: "Newer Waiting", source: "owner" });
+  const verified = (await db.select({ id: pg.id, at: pg.verifiedAt }).from(pg)).filter((p) => p.at).map((p) => p.id);
+  expect(ids.some((id) => verified.includes(id))).toBe(false);
 });
