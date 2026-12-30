@@ -1,5 +1,5 @@
 import {
-  boolean, customType, date, doublePrecision, integer, pgTable, primaryKey, serial, text, timestamp, unique,
+  boolean, customType, date, doublePrecision, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, unique,
 } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
@@ -111,4 +111,11 @@ export const rankStat = pgTable("rank_stat", {
   views: integer().notNull().default(0),
   opens: integer().notNull().default(0),
   contacts: integer().notNull().default(0),
+});
+
+/** Place-search answers from OpenStreetMap, by normalised query; reused for 30 days (lib/places.ts). Holds no visitor data. */
+export const placeSearch = pgTable("place_search", {
+  query: text().primaryKey(),
+  results: jsonb().$type<{ label: string; lat: number; lng: number }[]>().notNull(),
+  fetchedAt: now(),
 });
