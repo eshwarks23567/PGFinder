@@ -119,3 +119,16 @@ export const placeSearch = pgTable("place_search", {
   results: jsonb().$type<{ label: string; lat: number; lng: number }[]>().notNull(),
   fetchedAt: now(),
 });
+
+/** Real PGs found on OpenStreetMap, for the admin to call; never shown publicly (lib/callLeads.ts). */
+export const callLead = pgTable("call_lead", {
+  osmId: text().primaryKey(),
+  name: text().notNull(),
+  address: text().notNull().default(""),
+  lat: doublePrecision().notNull(),
+  lng: doublePrecision().notNull(),
+  phone: text(),
+  status: text({ enum: ["new", "added", "skipped"] }).notNull().default("new"),
+  pgId: integer().references(() => pg.id, { onDelete: "set null" }),
+  updatedAt: now(),
+});

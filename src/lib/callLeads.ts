@@ -1,0 +1,84 @@
+import { eq, inArray, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { callLead, techPark } from "@/db/schema";
+import { haversineKm, PARK_RADIUS_KM } from "./commute";
+
+export type CallLead = typeof callLead.$inferSelect;
+
+const DOWN = "OpenStreetMap didn't answer. Try again in a minute.";
+const BOX = "12.7,77.3,13.3,77.9";
+const QUERY = `[out:json][timeout:60];
+(
+  nwr["name"~"(\\\\bPG\\\\b|P\\\\.G|Paying Guest|Co-?Living|Coliving|Hostel)",i](${BOX});
+  nwr["tourism"="hostel"]["name"](${BOX});
+  nwr["building"="dormitory"]["name"](${BOX});
+);
+out center tags;`;
+// Student and tourist hostels aren't PGs.
+const NOT_PG = /college|universit|institut|school|medical|nursing|engineering|youth hostel|backpacker|zostel|\bgovt\b|government/i;
+
+type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
+
+/** One Overpass request over Bengaluru; inserts new PGs and refreshes known ones, keeping their status. */
+export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added: number; updated: number } | { error: string }> {
+  let elements: Element[];
+  try {
+    const res = await f("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      body: new URLSearchParams({ data: QUERY }),
+      headers: { "User-Agent": "PG-Finder/1.0" },
+      signal: AbortSignal.timeout(70_000),
+    });
+    if (!res.ok) return { error: DOWN };
+    elements = (await res.json()).elements;
+    if (!Array.isArray(elements)) return { error: DOWN };
+  } catch {
+    return { error: DOWN };
+  }
+  const rows = new Map<string, typeof callLead.$inferInsert>();
+  for (const e of elements) {
+    const t = e.tags ?? {};
+    const name = t.name?.trim();
+    const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
+    if (!name || NOT_PG.test(name) || lat === undefined || lng === undefined) continue;
+    const address = t["addr:full"] ?? ["addr:housenumber", "addr:street", "addr:suburb", "addr:city", "addr:postcode"].map((k) => t[k]).filter(Boolean).join(", ");
+    rows.set(`${e.type}/${e.id}`, { osmId: `${e.type}/${e.id}`, name, address, lat, lng, phone: t.phone ?? t["contact:phone"] ?? null });
+  }
+  if (!rows.size) return { added: 0, updated: 0 };
+  const db = await getDb();
+  const ids = [...rows.keys()];
+  const known = await db.select({ id: callLead.osmId }).from(callLead).where(inArray(callLead.osmId, ids));
+  await db.insert(callLead).values([...rows.values()]).onConflictDoUpdate({
+    target: callLead.osmId,
+    set: { name: sql`excluded.name`, address: sql`excluded.address`, lat: sql`excluded.lat`, lng: sql`excluded.lng`, phone: sql`excluded.phone`, updatedAt: new Date() },
+  });
+  return { added: ids.length - known.length, updated: known.length };
+}
+
+/** Leads within the park radius, nearest first: the ones still to call, or the skipped ones. */
+export async function leadsNear(parkId: number, o: { skipped?: boolean } = {}) {
+  const db = await getDb();
+  const [park] = await db.select().from(techPark).where(eq(techPark.id, parkId));
+  if (!park) return [];
+  // ponytail: distance in JS over every lead (a few hundred); move to SQL if the table reaches tens of thousands.
+  const leads = await db.select().from(callLead).where(eq(callLead.status, o.skipped ? "skipped" : "new"));
+  return leads.map((l) => ({ ...l, km: haversineKm(l, park) }))
+    .filter((l) => l.km <= PARK_RADIUS_KM)
+    .sort((a, b) => a.km - b.km);
+}
+
+export async function setLeadStatus(osmId: string, status: "skipped" | "new") {
+  const db = await getDb();
+  await db.update(callLead).set({ status, updatedAt: new Date() }).where(eq(callLead.osmId, osmId));
+}
+
+export async function markLeadAdded(osmId: string, pgId: number) {
+  const db = await getDb();
+  await db.update(callLead).set({ status: "added", pgId, updatedAt: new Date() }).where(eq(callLead.osmId, osmId));
+}
+
+export async function getLead(osmId: string): Promise<CallLead | null> {
+  const db = await getDb();
+  const [l] = await db.select().from(callLead).where(eq(callLead.osmId, osmId));
+  return l ?? null;
+}

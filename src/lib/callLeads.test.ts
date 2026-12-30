@@ -1,0 +1,71 @@
+import { beforeAll, expect, test, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { seed } from "@/db/seed";
+import { pg, techPark } from "@/db/schema";
+import { getLead, leadsNear, markLeadAdded, refreshCallLeads, setLeadStatus } from "./callLeads";
+
+const overpass = (elements: unknown[]) => vi.fn(async () => new Response(JSON.stringify({ elements }), { status: 200 }));
+const SAI = {
+  type: "node", id: 101, lat: 12.8450, lon: 77.6650,
+  tags: { name: "Sri Sai PG for Ladies", phone: "+91 98450 12345", "addr:housenumber": "12", "addr:street": "Neeladri Road", "addr:suburb": "Electronic City" },
+};
+const COLLEGE = { type: "way", id: 202, center: { lat: 12.85, lon: 77.66 }, tags: { name: "Govt Engineering College Hostel" } };
+const NONAME = { type: "node", id: 303, lat: 12.85, lon: 77.66, tags: { tourism: "hostel" } };
+const ZOLO = { type: "way", id: 404, center: { lat: 13.0490, lon: 77.6200 }, tags: { name: "Zolo Stay Co-living" } };
+
+let infosys: number, manyata: number;
+beforeAll(async () => {
+  const db = await getDb();
+  await seed(db);
+  const parks = await db.select().from(techPark);
+  infosys = parks.find((p) => p.name === "Infosys Electronic City")!.id;
+  manyata = parks.find((p) => p.name === "Manyata Tech Park")!.id;
+});
+
+test("refresh keeps PGs and drops colleges and unnamed places", async () => {
+  const f = overpass([SAI, COLLEGE, NONAME, ZOLO]);
+  expect(await refreshCallLeads(f)).toEqual({ added: 2, updated: 0 });
+  expect(f).toHaveBeenCalledTimes(1);
+  const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+  expect((init.headers as Record<string, string>)["User-Agent"]).toBe("PG-Finder/1.0");
+  expect(await getLead("node/101")).toMatchObject({
+    name: "Sri Sai PG for Ladies", address: "12, Neeladri Road, Electronic City", phone: "+91 98450 12345", status: "new",
+  });
+  expect(await getLead("way/404")).toMatchObject({ lat: 13.049, lng: 77.62, address: "", phone: null });
+  expect(await getLead("way/202")).toBeNull();
+  expect(await getLead("node/303")).toBeNull();
+});
+
+test("a second refresh updates details but keeps status", async () => {
+  await setLeadStatus("way/404", "skipped");
+  const changed = { ...SAI, tags: { ...SAI.tags, phone: undefined, "contact:phone": "080 2345 6789" } };
+  expect(await refreshCallLeads(overpass([changed, ZOLO]))).toEqual({ added: 0, updated: 2 });
+  expect((await getLead("node/101"))?.phone).toBe("080 2345 6789");
+  expect((await getLead("way/404"))?.status).toBe("skipped");
+});
+
+test("leadsNear lists new leads within 10 km of the park, nearest first, and skipped only on request", async () => {
+  await refreshCallLeads(overpass([SAI, ZOLO, { type: "node", id: 505, lat: 12.86, lon: 77.67, tags: { name: "Comfort Paying Guest" } }]));
+  const near = await leadsNear(infosys);
+  expect(near.map((l) => l.osmId)).toEqual(["node/101", "node/505"]);
+  expect(near[0].km).toBeLessThan(near[1].km);
+  expect(await leadsNear(manyata)).toEqual([]);
+  expect((await leadsNear(manyata, { skipped: true })).map((l) => l.osmId)).toEqual(["way/404"]);
+});
+
+test("an Overpass failure is an error", async () => {
+  const err = { error: "OpenStreetMap didn't answer. Try again in a minute." };
+  expect(await refreshCallLeads(vi.fn(async () => { throw new Error("down"); }))).toEqual(err);
+  expect(await refreshCallLeads(vi.fn(async () => new Response("busy", { status: 504 })))).toEqual(err);
+});
+
+test("markLeadAdded links the PG, and deleting the PG keeps the lead", async () => {
+  const db = await getDb();
+  const [p] = await db.select().from(pg).limit(1);
+  await markLeadAdded("node/505", p.id);
+  expect(await getLead("node/505")).toMatchObject({ status: "added", pgId: p.id });
+  expect((await leadsNear(infosys)).map((l) => l.osmId)).toEqual(["node/101"]);
+  await db.delete(pg).where(eq(pg.id, p.id));
+  expect(await getLead("node/505")).toMatchObject({ status: "added", pgId: null });
+});
