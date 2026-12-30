@@ -44,6 +44,20 @@ export async function listParks(): Promise<(Park & { pgCount: number })[]> {
   return [...withCount.filter((p) => p.status === "live"), ...withCount.filter((p) => p.status !== "live")];
 }
 
+/** Price pins for the home map: verified PGs near any live park, each with its cheapest room. */
+export async function homePins(): Promise<{ id: number; name: string; lat: number; lng: number; rent: number }[]> {
+  const db = await getDb();
+  const live = await db.select().from(techPark).where(eq(techPark.status, "live"));
+  const pgs = (await db.select({ id: pg.id, name: pg.name, lat: pg.lat, lng: pg.lng }).from(pg).where(isNotNull(pg.verifiedAt)))
+    .filter((p) => live.some((park) => haversineKm(p, park) <= PARK_RADIUS_KM));
+  if (!pgs.length) return [];
+  const rooms = await db.select({ pgId: room.pgId, rent: room.rent }).from(room).where(inArray(room.pgId, pgs.map((p) => p.id)));
+  return pgs.flatMap((p) => {
+    const rents = rooms.filter((r) => r.pgId === p.id).map((r) => r.rent);
+    return rents.length ? [{ ...p, rent: Math.min(...rents) }] : [];
+  });
+}
+
 export async function getPark(id: number): Promise<Park | null> {
   const db = await getDb();
   return (await db.select().from(techPark).where(eq(techPark.id, id)))[0] ?? null;

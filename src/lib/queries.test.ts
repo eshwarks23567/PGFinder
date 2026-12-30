@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { techPark } from "@/db/schema";
-import { filtersSchema, getPg, listParks, searchPgs } from "./queries";
+import { filtersSchema, getPg, homePins, listParks, searchPgs } from "./queries";
 
 let infosys: number, whitefield: number;
 beforeAll(async () => {
@@ -107,4 +107,12 @@ test("sort by rent puts the cheapest first, and results carry coordinates", asyn
 test("sort is parsed and junk sort is dropped", () => {
   expect(filtersSchema.parse({ sort: "rent" }).sort).toBe("rent");
   expect(filtersSchema.parse({ sort: "price" }).sort).toBeUndefined();
+});
+
+test("home pins are verified PGs near live parks with their cheapest rent", async () => {
+  const pins = await homePins();
+  expect(pins.length).toBeGreaterThan(0);
+  expect(pins.every((p) => p.rent > 0 && Number.isFinite(p.lat))).toBe(true);
+  const pg1 = pins.find((p) => p.name === "Sample PG 1")!;
+  expect(pg1.rent).toBe(7500);
 });

@@ -288,6 +288,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 
 /* Area headings (home and waitlist) */
+/* Home hero: cycling park name in a yellow badge (the wordmark's), synced map */
+.home-title { font-size: clamp(2.25rem, 7vw, 3.75rem); line-height: 1.05; letter-spacing: -0.035em; text-wrap: balance; margin: 0; }
+.home-rotor { display: flex; max-width: 100%; margin-top: 8px; font-size: min(6.4vw, 2.75rem); letter-spacing: -0.03em; }
+.home-rotor .text-rotate-highlight { padding: 0.04em 0.24em 0.08em; border-radius: 0.18em; justify-content: flex-start; }
+.home-rotor.static { color: var(--emerald-ink); }
+.home-map .map.tall { height: 18rem; margin-top: 20px; }
+.home-list { margin-top: 8px; }
+.parks a[data-active] { background: rgb(16 133 95 / 0.07); }
+.parks a[data-active] .count { color: var(--emerald-ink); }
 .area { font-size: 0.875rem; font-weight: 600; color: var(--muted); letter-spacing: 0; margin: 24px 0 8px; }
 .choice-groups > fieldset + fieldset { margin-top: 16px; }
 legend.area { padding: 0; }
@@ -356,6 +365,14 @@ html { -webkit-tap-highlight-color: transparent; }
   .contact-bar .from { grid-column: 1 / -1; font-size: 0.9375rem; }
   .contact-bar .from b { display: inline; font-size: 1.5rem; margin-right: 4px; }
   body:has(.contact-bar) .site-foot { padding-bottom: 24px; }
+  .home-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-areas: "head map" "list map"; grid-template-rows: auto 1fr; column-gap: 48px; align-items: start; }
+  .home-head { grid-area: head; }
+  .home-list { grid-area: list; }
+  .home-map { grid-area: map; position: sticky; top: 80px; }
+  .home-map .map.tall { height: calc(100vh - 128px); max-height: 44rem; margin-top: 0; }
+  .home-hero .parks { display: block; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-l); box-shadow: var(--shadow-s); overflow: hidden; }
+  .home-hero .parks li { border: 0; border-radius: 0; box-shadow: none; }
+  .home-hero .parks li + li { border-top: 1px solid var(--line); }
   .parks { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 12px; background: none; border: 0; box-shadow: none; overflow: visible; }
   .parks li { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-l); box-shadow: var(--shadow-s); overflow: hidden; }
   .parks li + li { border-top: 1px solid var(--line); }
