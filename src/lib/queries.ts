@@ -3,10 +3,10 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { commute, photo, pg, review, room, techPark, user } from "@/db/schema";
 import { haversineKm, PARK_RADIUS_KM, type Source } from "./commute";
-import { rankPgs, type Candidate, type Ranked } from "./rank";
+import { rankPgs, type Candidate, type Priority, type Ranked } from "./rank";
 
 export type Park = typeof techPark.$inferSelect;
-export type Filters = { maxRent?: number; gender?: "male" | "female"; sharing?: 1 | 2 | 3 | 4; sort?: "commute" | "rent" };
+export type Filters = { maxRent?: number; gender?: "male" | "female"; sharing?: 1 | 2 | 3 | 4; priority?: Priority };
 
 const opt = <T extends z.ZodTypeAny>(s: T) => s.optional().catch(undefined);
 export const filtersSchema = z
@@ -14,9 +14,11 @@ export const filtersSchema = z
     max_rent: opt(z.coerce.number().int().positive()),
     gender: opt(z.enum(["male", "female"])),
     sharing: opt(z.coerce.number().int().min(1).max(4)),
-    sort: opt(z.enum(["commute", "rent"])),
+    priority: opt(z.enum(["commute", "price", "food", "safety"])),
+    sort: opt(z.enum(["commute", "rent"])), // links from before priorities replaced the Sort row
   })
-  .transform(({ max_rent, ...f }) => ({ ...f, maxRent: max_rent }) as Filters);
+  .transform(({ max_rent, sort, priority, ...f }) =>
+    ({ ...f, maxRent: max_rent, priority: priority ?? (sort === "rent" ? "price" : sort) }) as Filters);
 
 type PublicPg = Omit<typeof pg.$inferSelect, "ownerPhone">;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropping the field is the point
@@ -26,9 +28,6 @@ export type SearchResult = Ranked<Candidate> & {
   name: string;
   address: string;
   gender: "male" | "female" | "any";
-  verifiedAt: Date | null;
-  reviewCount: number;
-  onlineCount: number | null;
   commuteSource: Source | null;
   matchingSharing: number;
   lat: number;
@@ -51,9 +50,11 @@ export async function homePins(): Promise<{ id: number; name: string; lat: numbe
   const pgs = (await db.select({ id: pg.id, name: pg.name, lat: pg.lat, lng: pg.lng }).from(pg).where(isNotNull(pg.verifiedAt)))
     .filter((p) => live.some((park) => haversineKm(p, park) <= PARK_RADIUS_KM));
   if (!pgs.length) return [];
-  const rooms = await db.select({ pgId: room.pgId, rent: room.rent }).from(room).where(inArray(room.pgId, pgs.map((p) => p.id)));
+  const rooms = await db.select({ pgId: room.pgId, rent: room.rent, vacancies: room.vacancies }).from(room).where(inArray(room.pgId, pgs.map((p) => p.id)));
   return pgs.flatMap((p) => {
-    const rents = rooms.filter((r) => r.pgId === p.id).map((r) => r.rent);
+    const mine = rooms.filter((r) => r.pgId === p.id);
+    const free = mine.filter((r) => r.vacancies > 0);
+    const rents = (free.length ? free : mine).map((r) => r.rent);
     return rents.length ? [{ ...p, rent: Math.min(...rents) }] : [];
   });
 }
@@ -64,19 +65,27 @@ export async function getPark(id: number): Promise<Park | null> {
 }
 
 async function reviewStats(pgIds: number[]) {
-  if (!pgIds.length) return new Map<number, { avg: number; count: number }>();
+  if (!pgIds.length) return new Map<number, { avg: number; food: number; safety: number; count: number }>();
   const db = await getDb();
   const rows = await db.select().from(review)
     .where(and(inArray(review.pgId, pgIds), eq(review.status, "approved")));
-  const acc = new Map<number, { sum: number; count: number }>();
+  const acc = new Map<number, { sum: number; food: number; safety: number; count: number }>();
   for (const r of rows) {
-    const a = acc.get(r.pgId) ?? { sum: 0, count: 0 };
+    const a = acc.get(r.pgId) ?? { sum: 0, food: 0, safety: 0, count: 0 };
     a.sum += (r.food + r.cleanliness + r.safety) / 3;
+    a.food += r.food;
+    a.safety += r.safety;
     a.count++;
     acc.set(r.pgId, a);
   }
-  return new Map([...acc].map(([id, a]) => [id, { avg: a.sum / a.count, count: a.count }]));
+  return new Map([...acc].map(([id, a]) => [id, { avg: a.sum / a.count, food: a.food / a.count, safety: a.safety / a.count, count: a.count }]));
 }
+
+const median = (xs: number[]) => {
+  if (!xs.length) return undefined;
+  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
 
 /** null when the park is unknown or not live. */
 // ponytail: loads all PGs and filters in JS; fine for a few thousand PGs, move filters into SQL beyond that.
@@ -86,21 +95,30 @@ export async function searchPgs(parkId: number, f: Filters): Promise<SearchResul
   const db = await getDb();
 
   // Spec anti-goal: no listing without a last-verified date. Unverified PGs stay reachable by link (QR posters).
-  const pgs = (await db.select().from(pg)).filter((p) => p.verifiedAt !== null &&
-    haversineKm(p, park) <= PARK_RADIUS_KM && (!f.gender || p.gender === f.gender || p.gender === "any"));
+  const inRange = (await db.select().from(pg)).filter((p) => p.verifiedAt !== null && haversineKm(p, park) <= PARK_RADIUS_KM);
+  if (!inRange.length) return [];
+  const allRooms = await db.select().from(room).where(inArray(room.pgId, inRange.map((p) => p.id)));
+  // "Typical rent here", for scoring without a budget: the median of each PG's cheapest free bed, whatever the filters.
+  const medianRent = median(inRange.flatMap((p) => {
+    const free = allRooms.filter((r) => r.pgId === p.id && r.vacancies > 0).map((r) => r.rent);
+    return free.length ? [Math.min(...free)] : [];
+  }));
+  const pgs = inRange.filter((p) => !f.gender || p.gender === f.gender || p.gender === "any");
   const ids = pgs.map((p) => p.id);
   if (!ids.length) return [];
-  const rooms = await db.select().from(room).where(inArray(room.pgId, ids));
+  const rooms = allRooms.filter((r) => ids.includes(r.pgId));
   const commutes = await db.select().from(commute)
     .where(and(inArray(commute.pgId, ids), eq(commute.techParkId, park.id)));
   const stats = await reviewStats(ids);
 
-  const rows: Omit<SearchResult, "score" | "ratingLabel">[] = [];
+  const rows: Omit<SearchResult, "score" | "ratingLabel" | "tags">[] = [];
   for (const p of pgs) {
-    const cheapest = rooms
-      .filter((r) => r.pgId === p.id && (!f.sharing || r.sharing === f.sharing))
-      .sort((a, b) => a.rent - b.rent)[0];
-    if (!cheapest || (f.maxRent && cheapest.rent > f.maxRent)) continue;
+    const matching = rooms.filter((r) => r.pgId === p.id && (!f.sharing || r.sharing === f.sharing) && (!f.maxRent || r.rent <= f.maxRent))
+      .sort((a, b) => a.rent - b.rent);
+    // Only free beds set the price; a PG with none left still shows, marked full, priced from its cheapest matching room.
+    const cheapest = matching.find((r) => r.vacancies > 0) ?? matching[0];
+    if (!cheapest) continue;
+    const s = stats.get(p.id);
     const c = commutes.filter((x) => x.pgId === p.id);
     const am = c.find((x) => x.slot === "am"), pm = c.find((x) => x.slot === "pm");
     rows.push({
@@ -109,15 +127,11 @@ export async function searchPgs(parkId: number, f: Filters): Promise<SearchResul
       amMinutes: am?.minutes ?? null, pmMinutes: pm?.minutes ?? null,
       // The weakest source wins, so a card is never shown as traffic-based when one slot is a guess.
       commuteSource: c.find((x) => x.source !== "tomtom")?.source ?? c[0]?.source ?? null,
-      verifiedAvg: stats.get(p.id)?.avg ?? null, reviewCount: stats.get(p.id)?.count ?? 0,
-      onlineRating: p.onlineRating, onlineCount: p.onlineCount, verifiedAt: p.verifiedAt,
+      verifiedAvg: s?.avg ?? null, reviewCount: s?.count ?? 0, foodAvg: s?.food ?? null, safetyAvg: s?.safety ?? null,
+      onlineRating: p.onlineRating, onlineCount: p.onlineCount, verifiedAt: p.verifiedAt, full: cheapest.vacancies === 0,
     });
   }
-  const ranked = rankPgs(rows, f.maxRent);
-  // Stable sorts keep the best-match order among ties.
-  if (f.sort === "rent") ranked.sort((a, b) => a.rent - b.rent);
-  if (f.sort === "commute") ranked.sort((a, b) => (a.amMinutes ?? Infinity) - (b.amMinutes ?? Infinity));
-  return ranked;
+  return rankPgs(rows, { maxRent: f.maxRent, medianRent, priority: f.priority });
 }
 
 export async function getPg(id: number) {

@@ -36,7 +36,7 @@ const ON_FILTER = { filter: "auto", default: "none" };
 const SORT_CHIPS = [
   { value: "", label: "Best match" },
   { value: "commute", label: "Shortest commute" },
-  { value: "rent", label: "Lowest rent" },
+  { value: "price", label: "Lowest rent" },
 ];
 
 export default async function ParkPage({ params, searchParams }: PageProps<"/park/[id]">) {
@@ -60,10 +60,10 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
   await recordVisit();
 
   // The current choices as URL values, built from the parsed filters so junk params never travel on.
-  const current = { view: mapView ? "map" : undefined, max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), sort: f.sort };
+  const current = { view: mapView ? "map" : undefined, max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), priority: f.priority };
   const href = (key: string, value: string) => `/park/${park.id}${toggleParam(current, key, value)}`;
   // Sort acts like radio buttons: tapping the selected one keeps it.
-  const sortHref = (value: string) => `/park/${park.id}${toggleParam({ ...current, sort: undefined }, "sort", value)}`;
+  const sortHref = (value: string) => `/park/${park.id}${toggleParam({ ...current, priority: undefined }, "priority", value)}`;
   // The list's own filters ride along to the PG page so its back button returns to this exact list.
   const listQs = toggleParam(current, "view", "").slice(1);
   const pgHref = (id: number) => `/pg/${id}?park=${park.id}${listQs ? `&list=${encodeURIComponent(listQs)}` : ""}`;
@@ -98,7 +98,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
         <details className="more" open={customChoice}>
           <summary>More filters</summary>
           <form className="filters" method="get">
-            {f.sort && <input type="hidden" name="sort" value={f.sort} />}
+            {f.priority && <input type="hidden" name="priority" value={f.priority} />}
             {mapView && <input type="hidden" name="view" value="map" />}
             <label className="budget">
               Monthly budget (₹)
@@ -149,7 +149,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
                 <span id="sort-label" className="chips-label">Sort</span>
                 {SORT_CHIPS.map((c) => (
                   <Link key={c.label} className="chip" href={sortHref(c.value)} scroll={false} transitionTypes={["filter"]}
-                    aria-current={(f.sort ?? "") === c.value ? "true" : undefined}>
+                    aria-current={(f.priority ?? "") === c.value ? "true" : undefined}>
                     {c.label}
                   </Link>
                 ))}

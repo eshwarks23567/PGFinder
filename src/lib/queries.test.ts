@@ -89,24 +89,35 @@ test("a card is marked estimated when either slot is estimated", async () => {
   expect(r.commuteSource).toBe("estimate");
 });
 
-test("sort by commute puts the shortest first and unknown times last", async () => {
-  const { commute } = await import("@/db/schema");
-  const last = (await searchPgs(infosys, {}))!.at(-1)!;
-  await (await getDb()).insert(commute).values({ pgId: last.id, techParkId: infosys, slot: "am", minutes: 5, source: "estimate" });
-  const r = (await searchPgs(infosys, { sort: "commute" }))!;
-  expect(r[0].id).toBe(last.id);
-  expect(r.map((x) => x.amMinutes)).toEqual([5, 20, null, null, null, null, null]);
+test("rooms without free beds don't set the price", async () => {
+  const r = (await searchPgs(infosys, {}))!.find((x) => x.name === "Sample PG 2")!;
+  expect(r.rent).toBe(10500); // its ₹8,500 room has no free bed
+  expect(r.full).toBe(false);
 });
 
-test("sort by rent puts the cheapest first, and results carry coordinates", async () => {
-  const r = (await searchPgs(infosys, { sort: "rent" }))!;
-  expect(r.map((x) => x.rent)).toEqual([...r.map((x) => x.rent)].sort((a, b) => a - b));
-  expect(typeof r[0].lat).toBe("number");
+test("a PG whose matching rooms are all full is listed last, marked full, priced from its cheapest matching room", async () => {
+  const r = (await searchPgs(infosys, { sharing: 3 }))!;
+  const last = r.at(-1)!;
+  expect(last.name).toBe("Sample PG 2");
+  expect(last.full).toBe(true);
+  expect(last.rent).toBe(8500);
+  expect(r.slice(0, -1).every((x) => !x.full)).toBe(true);
 });
 
-test("sort is parsed and junk sort is dropped", () => {
-  expect(filtersSchema.parse({ sort: "rent" }).sort).toBe("rent");
-  expect(filtersSchema.parse({ sort: "price" }).sort).toBeUndefined();
+test("legacy sort links map to priorities, and junk is dropped", () => {
+  expect(filtersSchema.parse({ sort: "rent" }).priority).toBe("price");
+  expect(filtersSchema.parse({ sort: "commute" }).priority).toBe("commute");
+  expect(filtersSchema.parse({ priority: "food" }).priority).toBe("food");
+  expect(filtersSchema.parse({ priority: "cheap" }).priority).toBeUndefined();
+  expect(filtersSchema.parse({ priority: "safety", sort: "rent" }).priority).toBe("safety");
+});
+
+test("price priority favours cheaper PGs, and results carry tags and coordinates", async () => {
+  const balanced = (await searchPgs(infosys, {}))!;
+  const price = (await searchPgs(infosys, { priority: "price" }))!;
+  expect(price[0].rent).toBeLessThanOrEqual(balanced[0].rent);
+  expect(price.every((x) => Array.isArray(x.tags))).toBe(true);
+  expect(typeof price[0].lat).toBe("number");
 });
 
 test("home pins are verified PGs near live parks with their cheapest rent", async () => {
