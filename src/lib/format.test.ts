@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { groupByCluster, ratingText, rupees, shortRupees, verifiedText, initials } from "./format";
+import { fromRent, groupByCluster, ratingText, rupees, shortRupees, verifiedText, initials } from "./format";
 
 const now = new Date("2026-12-21T12:00:00Z");
 test("verified text", () => {
@@ -30,4 +30,10 @@ test("initials take the first letters of the first two words", () => {
   expect(initials("Sample PG 1")).toBe("SP");
   expect(initials("  sunrise  ")).toBe("S");
   expect(initials("")).toBe("PG");
+});
+
+test("from-rent prices from free beds, and from any room only when all are full", () => {
+  expect(fromRent([{ rent: 8500, vacancies: 0 }, { rent: 10500, vacancies: 2 }])).toBe(10500);
+  expect(fromRent([{ rent: 8500, vacancies: 0 }, { rent: 9000, vacancies: 0 }])).toBe(8500);
+  expect(fromRent([])).toBeNull();
 });

@@ -9,7 +9,7 @@ import { PgMap } from "@/components/PgMap";
 import { PgPhotos } from "@/components/PgPhotos";
 import { RankPing } from "@/components/RankPing";
 import { TopbarTitle } from "@/components/AppNav";
-import { genderText, rupees, verifiedText } from "@/lib/format";
+import { fromRent, genderText, rupees, verifiedText } from "@/lib/format";
 import { backToList } from "@/lib/chips";
 import { googleEnabled, mapsLink } from "@/lib/google";
 import { getPark, getPg } from "@/lib/queries";
@@ -35,7 +35,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
   }
   const commuteList = [...byPark.entries()].sort(([a], [b]) => (a === parkId ? -1 : b === parkId ? 1 : 0));
   const allEstimated = commuteList.length > 0 && commuteList.every(([, c]) => c.estimated);
-  const fromRent = rooms.length ? Math.min(...rooms.map((r) => r.rent)) : null;
+  const from = fromRent(rooms);
   const hasOnline = pg.onlineRating !== null || pg.onlineSummary;
   const scores = [["Food", averages.food], ["Cleanliness", averages.cleanliness], ["Safety", averages.safety]] as const;
   const overall = averages.count ? scores.reduce((s, [, v]) => s + v!, 0) / 3 : null;
@@ -59,7 +59,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
           <p className="rating-line"><a href="#online">Google rating {pg.onlineRating.toFixed(1)}<span aria-hidden="true">★</span><span className="sr-only"> out of 5</span></a></p>
         )}
         <p className="small muted">{verifiedText(pg.verifiedAt)}</p>
-        {fromRent !== null && <p className="print-only"><b>From {rupees(fromRent)}</b> a month</p>}
+        {from !== null && <p className="print-only"><b>From {rupees(from)}</b> a month</p>}
         <dl className="key-facts">
           <div><dt>For</dt><dd>{genderText[pg.gender]}</dd></div>
           <div><dt>Deposit</dt><dd>{rupees(pg.deposit)}</dd></div>
@@ -149,7 +149,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
 
       </div>
       <aside className="pg-side">
-        <ContactButtons pgId={pg.id} ownerListed={pg.phonePublic} fromRent={fromRent} pos={fromList} />
+        <ContactButtons pgId={pg.id} ownerListed={pg.phonePublic} fromRent={from} pos={fromList} />
       </aside>
       </div>
     </div>

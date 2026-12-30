@@ -38,8 +38,21 @@ test("freshness: full score for 30 days, then down to 0.85 at 90 days or never v
 test("a rating backed by many reviews beats a single perfect review", () => {
   const one = c({ id: 1, verifiedAvg: 5, reviewCount: 1 });
   const many = c({ id: 2, onlineRating: 4.4, onlineCount: 129 });
-  const weak = c({ id: 3, onlineRating: 2.5, onlineCount: 40 }); // gives the area average something to pull toward
-  expect(ids(rankPgs([one, many, weak], { now }))).toEqual([2, 1, 3]);
+  expect(ids(rankPgs([one, many], { now }))).toEqual([2, 1]);
+  const great = c({ id: 3, onlineRating: 4.9, onlineCount: 3 }); // a well-rated list must not lift the single review
+  expect(ids(rankPgs([one, many, great], { now })).indexOf(2)).toBeLessThan(ids(rankPgs([one, many, great], { now })).indexOf(1));
+});
+
+test("the commute priority puts the shortest trip first, even when every trip is short", () => {
+  const near = c({ id: 1, amMinutes: 1, pmMinutes: 1, onlineRating: 3.6, onlineCount: 30 });
+  const close = c({ id: 2, amMinutes: 14, pmMinutes: 14, onlineRating: 4.6, onlineCount: 60 });
+  expect(ids(rankPgs([close, near], { now, priority: "commute" }))).toEqual([1, 2]);
+});
+
+test("the price priority puts the cheapest first under a budget, even when it was checked a while ago", () => {
+  const cheap = c({ id: 1, rent: 5500, verifiedAt: daysAgo(69) });
+  const atBudget = c({ id: 2, rent: 9000 });
+  expect(ids(rankPgs([atBudget, cheap], { now, maxRent: 9000, priority: "price" }))).toEqual([1, 2]);
 });
 
 test("the card still shows the resident average, or Google when there is none", () => {

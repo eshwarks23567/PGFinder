@@ -22,7 +22,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/pgs/[id]/leads"
   const phone = p.phonePublic ? p.ownerPhone : normalizeIndianPhone(process.env.ADMIN_PHONE ?? "");
   if (!phone) return Response.json({ error: "Contact number not available yet." }, { status: 503 });
   await db.insert(lead).values({ pgId: p.id, channel: parsed.data.channel, ipHash: hash });
-  if (parsed.data.pos) await recordContact(parsed.data.pos);
+  if (parsed.data.pos) await recordContact(parsed.data.pos).catch(() => {}); // a statistic never blocks a contact
 
   const text = `Hi, I found ${p.name} on PG Finder. Is a bed available?`;
   const url = parsed.data.channel === "call" ? `tel:+${phone}` : `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;

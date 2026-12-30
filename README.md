@@ -43,6 +43,7 @@ Photos and proof-of-stay files are stored in Postgres, so no separate file stora
 
 1. **Supabase**: create a free project. Under *Connect*, copy the **Transaction pooler** URI.
 2. **Create the tables** from your machine using the **Session pooler** URI (port 5432; migrations need it): `DATABASE_URL="<session URI>" npm run db:migrate`.
+   Run the same command again after pulling an update that adds a file under `drizzle/` (only the local PGlite database migrates itself).
 3. **Google sign-in**: in Google Cloud Console create an OAuth client (Web application). Add `https://YOUR-DOMAIN/api/auth/callback/google` as a redirect URI.
 4. **Vercel**: import the repo and add the variables from `.env.example` (`DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ADMIN_EMAILS`, `ADMIN_PHONE`, `CONTACT_EMAIL`, `IP_SALT`, `NEXT_PUBLIC_SITE_URL`, plus any optional keys).
 5. **Commute job**: in GitHub → Settings → Secrets → Actions, add `DATABASE_URL`, and `TOMTOM_KEY` / `ORS_KEY` if you have them. It runs every Monday at 01:30 IST, or on demand from the Actions tab. Saving a PG in admin also recomputes its commute immediately.

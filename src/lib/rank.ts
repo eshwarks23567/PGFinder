@@ -25,11 +25,19 @@ const WEIGHTS: Record<Priority, [number, number, number, number, number]> = {
   food: [0.25, 0.2, 0.15, 0.4, 0],
   safety: [0.25, 0.2, 0.15, 0, 0.4],
 };
-const PRIOR_WEIGHT = 5, RESIDENT_WEIGHT = 3, GOOGLE_CAP = 60, GOOGLE_UNKNOWN_COUNT = 10;
+const PRIOR = 3.5, PRIOR_WEIGHT = 5, RESIDENT_WEIGHT = 3, GOOGLE_CAP = 60, GOOGLE_UNKNOWN_COUNT = 10;
 const DAY = 86_400_000;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const stars = (x: number) => (x - 1) / 4; // 1–5 stars → 0–1
+const worst = (r: Candidate) => { const k = [r.amMinutes, r.pmMinutes].filter((m): m is number => m !== null); return k.length ? Math.max(...k) : null; };
+
+/** Where a value sits in this list, lower being better: best 1, worst 0, unknown 0.5; all equal is 1. */
+function spread(vals: (number | null)[]): (v: number | null) => number {
+  const k = vals.filter((v): v is number => v !== null);
+  const lo = Math.min(...k), hi = Math.max(...k);
+  return (v) => (v === null ? 0.5 : hi === lo ? 1 : (hi - v) / (hi - lo));
+}
 
 /** The worse of the morning and evening trips: ≤15 min is 1, 45 min is 0.6, 90 min or more is 0; unknown is 0.5. */
 export function commuteScore(am: number | null, pm: number | null): number {
@@ -55,11 +63,14 @@ export function freshness(verifiedAt: Date | null, now = new Date()): number {
   return days <= 30 ? 1 : 1 - 0.15 * clamp01((days - 30) / 60);
 }
 
-/** Resident and Google ratings pooled, each review counted (residents ×3), pulled toward the area average until enough back it. */
-function ratingScore(c: Candidate, areaAvg: number): number {
+/**
+ * Resident and Google ratings pooled, each review counted (residents ×3), pulled toward a fixed 3.5 until enough back it.
+ * Fixed, not the list's own average: a well-rated list would otherwise lift a single 5★ review over 129 Google reviews.
+ */
+function ratingScore(c: Candidate): number {
   const g = c.onlineRating === null ? 0 : Math.min(c.onlineCount ?? GOOGLE_UNKNOWN_COUNT, GOOGLE_CAP);
   const r = c.verifiedAvg === null ? 0 : RESIDENT_WEIGHT * c.reviewCount;
-  const sum = PRIOR_WEIGHT * areaAvg + r * (c.verifiedAvg ?? 0) + g * (c.onlineRating ?? 0);
+  const sum = PRIOR_WEIGHT * PRIOR + r * (c.verifiedAvg ?? 0) + g * (c.onlineRating ?? 0);
   return stars(sum / (PRIOR_WEIGHT + r + g));
 }
 
@@ -77,7 +88,6 @@ function tagsFor<T extends Candidate>(rows: T[]): Map<number, Tag[]> {
   const out = new Map<number, Tag[]>(rows.map((r) => [r.id, []]));
   const open = rows.filter((r) => !r.full);
   if (rows.length < 2) return out;
-  const worst = (r: Candidate) => { const k = [r.amMinutes, r.pmMinutes].filter((m): m is number => m !== null); return k.length ? Math.max(...k) : null; };
   const resident = open.filter((r) => r.reviewCount >= 2);
   const measures: [Tag, T[], (r: T) => number | null, "min" | "max"][] = [
     ["Shortest commute", open, worst, "min"],
@@ -99,14 +109,17 @@ function tagsFor<T extends Candidate>(rows: T[]): Map<number, Tag[]> {
 }
 
 export function rankPgs<T extends Candidate>(rows: T[], o: { maxRent?: number; medianRent?: number; priority?: Priority; now?: Date } = {}): Ranked<T>[] {
-  const shown = rows.map((r) => r.verifiedAvg ?? r.onlineRating).filter((v): v is number => v !== null);
-  const areaAvg = shown.length ? shown.reduce((a, b) => a + b, 0) / shown.length : 3.5;
-  const [wc, wb, wr, wf, ws] = WEIGHTS[o.priority ?? "balanced"];
+  const priority = o.priority ?? "balanced";
+  const [wc, wb, wr, wf, ws] = WEIGHTS[priority];
+  // The chosen measure is scored against this list, so "Commute" puts the shortest trip first even when all trips are short.
+  const commuteRel = priority === "commute" ? spread(rows.map(worst)) : null;
+  const rentRel = priority === "price" ? spread(rows.map((r) => r.rent)) : null;
   const tags = tagsFor(rows);
   return rows
     .map((r) => {
-      const parts = wc * commuteScore(r.amMinutes, r.pmMinutes) + wb * budgetScore(r.rent, o.maxRent, o.medianRent) +
-        wr * ratingScore(r, areaAvg) + wf * categoryScore(r.foodAvg, r.reviewCount) + ws * categoryScore(r.safetyAvg, r.reviewCount);
+      const commute = commuteRel ? commuteRel(worst(r)) : commuteScore(r.amMinutes, r.pmMinutes);
+      const budget = rentRel ? rentRel(r.rent) : budgetScore(r.rent, o.maxRent, o.medianRent);
+      const parts = wc * commute + wb * budget + wr * ratingScore(r) + wf * categoryScore(r.foodAvg, r.reviewCount) + ws * categoryScore(r.safetyAvg, r.reviewCount);
       return { ...r, score: parts * freshness(r.verifiedAt, o.now), ratingLabel: label(r), tags: tags.get(r.id)! };
     })
     .sort((a, b) => Number(a.full) - Number(b.full) || b.score - a.score);

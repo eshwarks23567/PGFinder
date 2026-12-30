@@ -29,3 +29,10 @@ export function groupByCluster<T extends { cluster: string }>(parks: T[]): [stri
 /** "Sample PG 1" → "SP": the photo placeholder's letters. */
 export const initials = (name: string) =>
   name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "PG";
+
+/** The "from" price: the cheapest room with a free bed, or the cheapest room when all are full; null with no rooms. */
+export function fromRent(rooms: { rent: number; vacancies: number }[]): number | null {
+  const free = rooms.filter((r) => r.vacancies > 0);
+  const rents = (free.length ? free : rooms).map((r) => r.rent);
+  return rents.length ? Math.min(...rents) : null;
+}

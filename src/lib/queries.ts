@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { commute, photo, pg, review, room, techPark, user } from "@/db/schema";
 import { haversineKm, PARK_RADIUS_KM, type Source } from "./commute";
+import { fromRent } from "./format";
 import { rankPgs, type Candidate, type Priority, type Ranked } from "./rank";
 
 export type Park = typeof techPark.$inferSelect;
@@ -52,10 +53,8 @@ export async function homePins(): Promise<{ id: number; name: string; lat: numbe
   if (!pgs.length) return [];
   const rooms = await db.select({ pgId: room.pgId, rent: room.rent, vacancies: room.vacancies }).from(room).where(inArray(room.pgId, pgs.map((p) => p.id)));
   return pgs.flatMap((p) => {
-    const mine = rooms.filter((r) => r.pgId === p.id);
-    const free = mine.filter((r) => r.vacancies > 0);
-    const rents = (free.length ? free : mine).map((r) => r.rent);
-    return rents.length ? [{ ...p, rent: Math.min(...rents) }] : [];
+    const rent = fromRent(rooms.filter((r) => r.pgId === p.id));
+    return rent === null ? [] : [{ ...p, rent }];
   });
 }
 
