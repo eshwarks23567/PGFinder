@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { callLead, techPark } from "@/db/schema";
-import { haversineKm, PARK_RADIUS_KM } from "./commute";
+import { estimateMinutes, haversineKm, PARK_RADIUS_KM } from "./commute";
 import { normalizeIndianPhone } from "./phone";
 
 export type CallLead = typeof callLead.$inferSelect;
@@ -90,10 +90,23 @@ export async function leadsNear(parkId: number, o: { skipped?: boolean } = {}) {
 // Public pages only list names that say what they are; "Women's Hostel" alone is often a campus or college building.
 const SAYS_PG = /\bPG\b|\bP\.G\b|paying guest|co-?\s?living|colive/i;
 
-/** Real PGs not yet checked, for public pages: name and place only, never the phone or status. */
-export async function unconfirmedNear(center: { lat: number; lng: number }, limit = 20) {
-  return (await withinRadius(center, "new")).filter((l) => SAYS_PG.test(l.name)).slice(0, limit)
-    .map(({ osmId, name, address, km }) => ({ osmId, name, address, km }));
+const FEMALE = /ladies|women|girls|\bfemale\b|\bwomen'?s\b/i;
+const MALE = /\bgents\b|\bmen\b|\bmen'?s\b|\bboys\b|\bmale\b/i;
+
+/** Who a PG takes, only when its own name says so ("for Ladies", "Gents PG"); null when it doesn't. */
+export function nameGender(name: string): "male" | "female" | "any" | null {
+  const f = FEMALE.test(name), m = MALE.test(name);
+  return f && m ? "any" : f ? "female" : m ? "male" : null;
+}
+
+/** Real PGs not yet checked, for public pages: name, place and what the name says, never the phone or status.
+ * With a gender filter, only PGs whose name says they take that gender. */
+export async function unconfirmedNear(center: { lat: number; lng: number }, o: { gender?: "male" | "female" } = {}, limit = 20) {
+  return (await withinRadius(center, "new")).filter((l) => SAYS_PG.test(l.name))
+    .map(({ osmId, name, address, area, lat, lng, km }) =>
+      ({ osmId, name, address, area, km, minutes: estimateMinutes({ lat, lng }, center), gender: nameGender(name) }))
+    .filter((l) => !o.gender || l.gender === o.gender || l.gender === "any")
+    .slice(0, limit);
 }
 
 export async function setLeadStatus(osmId: string, status: "skipped" | "new") {
