@@ -7,7 +7,7 @@ import { requireAdmin } from "@/auth";
 import { getDb } from "@/db";
 import { pg, photo } from "@/db/schema";
 import { markVerified, pgFormValues, pgInput, savePg } from "@/lib/admin";
-import { markLeadAdded, refreshCallLeads, setLeadStatus } from "@/lib/callLeads";
+import { addedAs, markLeadAdded, refreshCallLeads, setLeadStatus } from "@/lib/callLeads";
 import { refreshCommutes } from "@/lib/commute";
 import { findPlace } from "@/lib/google";
 import { previewImport, runImport, type ImportRow } from "@/lib/importCsv";
@@ -22,6 +22,9 @@ export async function savePgAction(fd: FormData) {
   await requireAdmin();
   const raw = String(fd.get("id"));
   const lead = raw === "new" ? String(fd.get("lead") ?? "") : "";
+  // Back after saving can resubmit a cached pre-filled form.
+  const existing = lead ? await addedAs(lead) : null;
+  if (existing) return back(existing, { error: "This PG was already added from the call list." });
   const parsed = pgInput.safeParse(pgFormValues(fd));
   if (!parsed.success) {
     const i = parsed.error.issues[0];

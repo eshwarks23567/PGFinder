@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { pg, techPark } from "@/db/schema";
-import { getLead, leadMobile, leadsNear, markLeadAdded, refreshCallLeads, setLeadStatus } from "./callLeads";
+import { addedAs, getLead, leadMobile, leadsNear, markLeadAdded, refreshCallLeads, setLeadStatus } from "./callLeads";
 
 const overpass = (elements: unknown[]) => vi.fn(async () => new Response(JSON.stringify({ elements }), { status: 200 }));
 const SAI = {
@@ -77,4 +77,22 @@ test("leadMobile takes the first mobile and never a Bengaluru landline", () => {
   expect(leadMobile("+91-80-2345-6789")).toBeNull();
   expect(leadMobile("+91 80501 23456")).toBe("918050123456");
   expect(leadMobile(null)).toBeNull();
+});
+
+test("leadMobile skips landlines written without spaces", () => {
+  for (const landline of ["+918023456789", "08023456789", "+91 8023456789", "080.2345.6789"]) expect(leadMobile(landline)).toBeNull();
+  expect(leadMobile("80501 23456")).toBe("918050123456");
+  expect(leadMobile("+91 98450-12345")).toBe("919845012345");
+});
+
+test("addedAs names the PG a lead already became, until that PG is deleted", async () => {
+  const db = await getDb();
+  await refreshCallLeads(overpass([{ type: "node", id: 606, lat: 12.85, lon: 77.66, tags: { name: "Twice PG" } }]));
+  expect(await addedAs("node/606")).toBeNull();
+  expect(await addedAs("junk")).toBeNull();
+  const [p] = await db.select().from(pg).limit(1);
+  await markLeadAdded("node/606", p.id);
+  expect(await addedAs("node/606")).toBe(p.id);
+  await db.delete(pg).where(eq(pg.id, p.id));
+  expect(await addedAs("node/606")).toBeNull();
 });

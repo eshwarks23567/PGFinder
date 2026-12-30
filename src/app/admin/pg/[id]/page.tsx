@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db";
 import { photo, pg, room } from "@/db/schema";
-import { getLead, leadMobile, leadTel } from "@/lib/callLeads";
+import { addedAs, getLead, leadMobile, leadTel } from "@/lib/callLeads";
 import { verifiedText } from "@/lib/format";
 import { googleEnabled } from "@/lib/google";
 import {
@@ -22,7 +22,9 @@ export default async function EditPg({ params, searchParams }: PageProps<"/admin
   const rooms = p ? await db.select().from(room).where(eq(room.pgId, p.id)) : [];
   const photos = p ? await db.select({ id: photo.id }).from(photo).where(eq(photo.pgId, p.id)) : [];
   const roomFor = (n: number) => rooms.find((r) => r.sharing === n);
-  const lead = isNew && typeof q.lead === "string" ? await getLead(q.lead) : null;
+  const leadId = isNew && typeof q.lead === "string" ? q.lead : null;
+  const already = leadId ? await addedAs(leadId) : null;
+  const lead = leadId && !already ? await getLead(leadId) : null;
   const mobile = leadMobile(lead?.phone ?? null);
 
   return (
@@ -32,6 +34,7 @@ export default async function EditPg({ params, searchParams }: PageProps<"/admin
       {/* submittedBy is the account id, which is the owner's lowercased email. */}
       {p?.source === "owner" && <p className="small">Listed by an owner ({p.submittedBy ?? "account deleted"})</p>}
       {p?.source === "import" && <p className="small">Imported</p>}
+      {already && <p className="notice" role="status">This PG was already added from the call list. <Link href={`/admin/pg/${already}`}>Open it</Link></p>}
       {lead && <p className="small">From OpenStreetMap{lead.phone ? <>: call <a href={leadTel(lead.phone)}>{lead.phone}</a></> : ", no phone listed"}. Fill in what the owner tells you.</p>}
       {typeof q.error === "string" && <p className="error" role="alert">{q.error}</p>}
       {q.saved && <p className="notice" role="status">Saved.</p>}

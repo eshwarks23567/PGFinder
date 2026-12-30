@@ -78,18 +78,26 @@ export async function markLeadAdded(osmId: string, pgId: number) {
   await db.update(callLead).set({ status: "added", pgId, updatedAt: new Date() }).where(eq(callLead.osmId, osmId));
 }
 
+/** The PG this lead was already added as, so it isn't added twice; null once that PG is deleted. */
+export async function addedAs(osmId: string): Promise<number | null> {
+  const l = await getLead(osmId);
+  return l?.status === "added" ? l.pgId : null;
+}
+
 export async function getLead(osmId: string): Promise<CallLead | null> {
   const db = await getDb();
   const [l] = await db.select().from(callLead).where(eq(callLead.osmId, osmId));
   return l ?? null;
 }
 
-/** First mobile in an OpenStreetMap phone tag ("a, b" or "a; b"). "080 …" and "+91 80 …" are Bengaluru landlines, though their digits pass as mobiles. */
+/**
+ * First mobile in an OpenStreetMap phone tag ("a, b" or "a; b"). Bengaluru landlines (080 + 8 digits) have the
+ * same digits as mobiles starting 80, so an 80 number counts only in the mobile grouping "80xxx xxxxx".
+ */
 export function leadMobile(phone: string | null): string | null {
   for (const part of (phone ?? "").split(/[,;/]/)) {
-    if (/^\s*(\+?91[\s-]*)?\(?0?80\)?[\s-]/.test(part)) continue;
     const n = normalizeIndianPhone(part);
-    if (n) return n;
+    if (n && (!n.startsWith("9180") || /80\d{3}[\s-]\d{5}/.test(part))) return n;
   }
   return null;
 }
