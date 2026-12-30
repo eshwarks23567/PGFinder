@@ -2,7 +2,7 @@ import { beforeAll, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
-import { pg, techPark } from "@/db/schema";
+import { callLead, pg, techPark } from "@/db/schema";
 import { addedAs, getLead, leadMobile, leadsNear, markLeadAdded, refreshCallLeads, setLeadStatus, unconfirmedNear } from "./callLeads";
 
 const overpass = (elements: unknown[]) => vi.fn(async () => new Response(JSON.stringify({ elements }), { status: 200 }));
@@ -120,4 +120,19 @@ test("unconfirmedNear lists PGs still to call, nearest first, without phones", a
   expect(rows[0]).toMatchObject({ osmId: "node/701", address: "Outer Ring Road" });
   // A bare "Women's Hostel" is usually a campus or college building; publicly, only names that say PG or co-living.
   expect((await unconfirmedNear(at)).map((r) => r.name)).toEqual(["Near PG", "Next PG", "Stanza Co-living", "Third PG"]);
+});
+
+test("streets named after PGs are neither stored nor listed", async () => {
+  const db = await getDb();
+  const at = { lat: 13.25, lng: 77.4 };
+  await refreshCallLeads(overpass([
+    { type: "way", id: 801, center: { lat: 13.251, lon: 77.4 }, tags: { name: "Queenhills PG Road", highway: "residential" } },
+    { type: "node", id: 802, lat: 13.252, lon: 77.4, tags: { name: "Sri Ganesh PG Road" } },
+    { type: "node", id: 803, lat: 13.253, lon: 77.4, tags: { name: "Lakeview PG" } },
+  ]));
+  expect(await getLead("way/801")).toBeNull();
+  expect(await getLead("node/802")).toBeNull();
+  // Rows stored before this rule existed stay hidden too.
+  await db.insert(callLead).values({ osmId: "way/804", name: "Old PG Cross", lat: 13.2505, lng: 77.4 });
+  expect((await unconfirmedNear(at)).map((r) => r.name)).toEqual(["Lakeview PG"]);
 });

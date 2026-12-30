@@ -194,7 +194,8 @@ export function ResultsView({
           </Link>
         </>
       )}
-      {!mapView && unconfirmed.length > 0 && (
+      {/* Filters can't apply to them (rent and who it's for are unknown), so they'd contradict "No PGs match". */}
+      {!mapView && !filtered && unconfirmed.length > 0 && (
         <section className="unconfirmed" aria-labelledby="unconfirmed-head">
           <h2 id="unconfirmed-head">Other PGs nearby, not confirmed yet</h2>
           <p className="muted small">Found on OpenStreetMap. We haven&apos;t checked their rent, rooms or food, so call or visit before you decide.</p>

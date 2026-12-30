@@ -17,6 +17,8 @@ const QUERY = `[out:json][timeout:60];
 out center tags;`;
 // Student and tourist hostels aren't PGs.
 const NOT_PG = /college|universit|institut|school|medical|nursing|engineering|youth hostel|backpacker|zostel|\bgovt\b|government/i;
+// Roads named after a PG ("Queenhills PG Road").
+const STREET = /\b(road|rd|street|cross|main|lane)\.?\s*$/i;
 
 type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 
@@ -41,7 +43,7 @@ export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added
     const t = e.tags ?? {};
     const name = t.name?.trim();
     const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
-    if (!name || NOT_PG.test(name) || lat === undefined || lng === undefined) continue;
+    if (!name || NOT_PG.test(name) || STREET.test(name) || t.highway || lat === undefined || lng === undefined) continue;
     const address = t["addr:full"] ?? ["addr:housenumber", "addr:street", "addr:suburb", "addr:city", "addr:postcode"].map((k) => t[k]).filter(Boolean).join(", ");
     rows.set(`${e.type}/${e.id}`, { osmId: `${e.type}/${e.id}`, name, address, lat, lng, phone: t.phone ?? t["contact:phone"] ?? null });
   }
@@ -60,7 +62,9 @@ export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added
 async function withinRadius(center: { lat: number; lng: number }, status: "new" | "skipped") {
   const db = await getDb();
   const leads = await db.select().from(callLead).where(eq(callLead.status, status));
-  return leads.map((l) => ({ ...l, km: haversineKm(l, center) }))
+  // Exclusions re-applied here so rows stored before a rule existed drop out too.
+  return leads.filter((l) => !NOT_PG.test(l.name) && !STREET.test(l.name))
+    .map((l) => ({ ...l, km: haversineKm(l, center) }))
     .filter((l) => l.km <= PARK_RADIUS_KM)
     .sort((a, b) => a.km - b.km);
 }
