@@ -1,0 +1,6 @@
+.pglite
+.env*
+!.env.example
+.superpowers
+.next
+node_modules

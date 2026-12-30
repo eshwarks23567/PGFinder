@@ -5,12 +5,14 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "drizzle-kit migrate && tsx scripts/seed.ts && tsx scripts/refresh-leads.ts --if-empty && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "seed": "tsx scripts/seed.ts",
     "commute": "tsx scripts/commute.ts",
     "samples:remove": "tsx scripts/remove-samples.ts",
+    "leads:refresh": "tsx scripts/refresh-leads.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "postinstall": "node -e \"const fs=require('fs');fs.mkdirSync('public',{recursive:true});fs.copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.mjs')\""

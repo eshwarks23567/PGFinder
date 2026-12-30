@@ -27,7 +27,7 @@ All free. Only the hosting accounts are needed to go live.
 | Part | Tool | Cost |
 |---|---|---|
 | App, pages and API | Next.js 16, React 19, TypeScript | Free |
-| Database | Postgres: Supabase in production, PGlite (embedded) locally | Supabase free tier: 500 MB |
+| Database | Postgres: Neon (through Vercel) in production, PGlite (embedded) locally | Neon free tier: 0.5 GB |
 | Database access | Drizzle ORM | Free |
 | Sign-in | Auth.js with Google | Free |
 | Maps | MapLibre + OpenFreeMap tiles | Free, no key |
@@ -41,19 +41,13 @@ Photos and proof-of-stay files are stored in Postgres, so no separate file stora
 
 ## Going live
 
-1. **Supabase**: create a free project. Under *Connect*, copy the **Transaction pooler** URI.
-2. **Create the tables** from your machine using the **Session pooler** URI (port 5432; migrations need it): `DATABASE_URL="<session URI>" npm run db:migrate`.
-   Run the same command again after pulling an update that adds a file under `drizzle/` (only the local PGlite database migrates itself).
-3. **Google sign-in**: in Google Cloud Console create an OAuth client (Web application). Add `https://YOUR-DOMAIN/api/auth/callback/google` as a redirect URI.
-4. **Vercel**: import the repo and add the variables from `.env.example` (`DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ADMIN_EMAILS`, `ADMIN_PHONE`, `CONTACT_EMAIL`, `IP_SALT`, `NEXT_PUBLIC_SITE_URL`, plus any optional keys).
-5. **Commute job**: in GitHub → Settings → Secrets → Actions, add `DATABASE_URL`, and `TOMTOM_KEY` / `ORS_KEY` if you have them. It runs every Monday at 01:30 IST, or on demand from the Actions tab. Saving a PG in admin also recomputes its commute immediately.
-6. **Tech parks**: production starts empty and the sample seed refuses to run against it. Add parks with SQL in Supabase's editor, for example:
-   ```sql
-   insert into tech_park (name, cluster, lat, lng, status) values
-     ('Infosys Electronic City', 'Electronic City', 12.8456, 77.6603, 'live'),
-     ('ITPL Whitefield', 'Whitefield', 12.9857, 77.7370, 'coming_soon');
-   ```
-   Then add PGs from `/admin`.
+1. **Vercel**: create the project and deploy with `vercel deploy --prod` (or import the repo).
+2. **Database**: in the Vercel project, *Storage* → *Create Database* → *Neon* (Free) → connect it to the project. That sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+3. **Every deploy** runs `npm run vercel-build`: it migrates the database, adds any missing tech parks, fills the call list from OpenStreetMap the first time, then builds. No manual `db:migrate`.
+4. **Variables**: add `AUTH_SECRET` (`npx auth secret`), then as needed `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ADMIN_EMAILS`, `ADMIN_PHONE`, `CONTACT_EMAIL`, `IP_SALT`, `NEXT_PUBLIC_SITE_URL`. Without Google sign-in the live site can be browsed but nobody can sign in, admins included.
+5. **Google sign-in**: in Google Cloud Console create an OAuth client (Web application) with `https://YOUR-DOMAIN/api/auth/callback/google` as a redirect URI.
+6. **Commute job**: in GitHub → Settings → Secrets → Actions, add `DATABASE_URL`, and `TOMTOM_KEY` / `ORS_KEY` if you have them. It runs every Monday at 01:30 IST, or on demand from the Actions tab. Saving a PG in admin also recomputes its commute immediately.
+7. **Call list**: refresh it from `/admin/calls`, or with `npm run leads:refresh` and `DATABASE_URL` set.
 
 ## Running the pilot
 
