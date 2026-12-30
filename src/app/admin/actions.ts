@@ -8,6 +8,7 @@ import { pg, photo } from "@/db/schema";
 import { markVerified, pgFormValues, pgInput, savePg } from "@/lib/admin";
 import { refreshCommutes } from "@/lib/commute";
 import { findPlace } from "@/lib/google";
+import { previewImport, runImport, type ImportRow } from "@/lib/importCsv";
 import { moderateReview } from "@/lib/reviews";
 
 // Every action re-checks admin: server actions are reachable by anyone who knows their id.
@@ -79,4 +80,23 @@ export async function moderateAction(fd: FormData) {
   if (decision !== "approved" && decision !== "rejected") return;
   await moderateReview(Number(fd.get("reviewId")) || 0, decision);
   revalidatePath("/admin/reviews");
+}
+
+export type ImportState = { text?: string; rows?: Omit<ImportRow, "input">[]; error?: string; imported?: number };
+const MAX_BYTES = 200 * 1024;
+
+/** Preview first (nothing saved), then import: the same text comes back in a hidden field, re-checked before saving. */
+export async function importAction(_prev: ImportState, fd: FormData): Promise<ImportState> {
+  await requireAdmin();
+  if (fd.get("intent") === "import") {
+    const { imported } = await runImport(String(fd.get("text") ?? ""));
+    revalidatePath("/admin");
+    return { imported };
+  }
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV file." };
+  if (file.size > MAX_BYTES) return { error: "That file is over 200 KB." };
+  const text = await file.text();
+  const { rows, error } = await previewImport(text);
+  return { text, error, rows: rows.map(({ row, name, status, message }) => ({ row, name, status, message })) };
 }
