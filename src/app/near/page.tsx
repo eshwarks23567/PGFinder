@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageTransition } from "@/components/PageTransition";
 import { PlaceSearch } from "@/components/PlaceSearch";
 import { ResultsView } from "@/components/ResultsView";
+import { unconfirmedNear } from "@/lib/callLeads";
 import { TopbarTitle } from "@/components/AppNav";
 import { toggleParam } from "@/lib/chips";
 import { findPlaces, inBengaluru, type Place } from "@/lib/places";
@@ -65,7 +66,7 @@ export default async function NearPage({ searchParams }: PageProps<"/near">) {
   return (
     <ResultsView
       title={`PGs near ${short}`} topbar={short} center={{ ...place, label: place.label }} results={results} f={f}
-      mapView={sp.view === "map"} basePath="/near" fixed={fixed} rankPing={false} live={live}
+      mapView={sp.view === "map"} basePath="/near" fixed={fixed} rankPing={false} live={live} unconfirmed={await unconfirmedNear(place)}
       estimateNote="Commute times are estimates from distance"
       pgHref={(id, _pos, listQs) => `/pg/${id}?near=${encodeURIComponent(listQs)}`}
       modeChips={(

@@ -36,15 +36,17 @@ const PRIORITY_CHIPS = [
  * A ranked list of PGs around a park or a searched place: filter chips, priorities, list or map, cards.
  * fixed: query values every link and the filter form must keep (a place search's q, lat, lng, label, mode).
  * live: ranked for living near the place, so cards show distance instead of commute.
+ * unconfirmed: real PGs from OpenStreetMap nobody has checked, listed by name and distance only.
  */
 export function ResultsView({
-  title, topbar, center, results, f, mapView, basePath, fixed = {}, pgHref, empty, rankPing, live = false, modeChips,
+  title, topbar, center, results, f, mapView, basePath, fixed = {}, pgHref, empty, rankPing, live = false, modeChips, unconfirmed = [],
   estimateNote = "Commute times are estimates from distance until live traffic data is connected",
 }: {
   title: string; topbar: string; center: { lat: number; lng: number; label: string }; results: SearchResult[]; f: Filters;
   mapView: boolean; basePath: string; fixed?: Record<string, string | undefined>;
   pgHref: (id: number, pos: number | undefined, listQs: string) => string; empty: ReactNode; rankPing: boolean;
   live?: boolean; modeChips?: ReactNode; estimateNote?: string;
+  unconfirmed?: { osmId: string; name: string; address: string; km: number }[];
 }) {
   // The current choices as URL values, built from the parsed filters so junk params never travel on.
   const current = { ...fixed, view: mapView ? "map" : undefined, max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), priority: f.priority };
@@ -191,6 +193,21 @@ export function ResultsView({
             {mapView ? "List" : "Map"}
           </Link>
         </>
+      )}
+      {!mapView && unconfirmed.length > 0 && (
+        <section className="unconfirmed" aria-labelledby="unconfirmed-head">
+          <h2 id="unconfirmed-head">Other PGs nearby, not confirmed yet</h2>
+          <p className="muted small">Found on OpenStreetMap. We haven&apos;t checked their rent, rooms or food, so call or visit before you decide.</p>
+          <ul>
+            {unconfirmed.map((u) => (
+              <li key={u.osmId}>
+                <b>{u.name}</b>
+                {u.address && <span className="muted small">{u.address}</span>}
+                <span className="small">{u.km.toFixed(1)} km away. <a href={`https://www.openstreetmap.org/${u.osmId}`}>See on OpenStreetMap</a></span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
     {!mapView && results.length > 0 && <DesktopMap park={center} pins={pins} />}

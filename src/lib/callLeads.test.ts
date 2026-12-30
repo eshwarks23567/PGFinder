@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { pg, techPark } from "@/db/schema";
-import { addedAs, getLead, leadMobile, leadsNear, markLeadAdded, refreshCallLeads, setLeadStatus } from "./callLeads";
+import { addedAs, getLead, leadMobile, leadsNear, markLeadAdded, refreshCallLeads, setLeadStatus, unconfirmedNear } from "./callLeads";
 
 const overpass = (elements: unknown[]) => vi.fn(async () => new Response(JSON.stringify({ elements }), { status: 200 }));
 const SAI = {
@@ -95,4 +95,29 @@ test("addedAs names the PG a lead already became, until that PG is deleted", asy
   expect(await addedAs("node/606")).toBe(p.id);
   await db.delete(pg).where(eq(pg.id, p.id));
   expect(await addedAs("node/606")).toBeNull();
+});
+
+test("unconfirmedNear lists PGs still to call, nearest first, without phones", async () => {
+  const db = await getDb();
+  const at = { lat: 12.95, lng: 77.70 };
+  const node = (id: number, name: string, lat: number, tags: Record<string, string> = {}) => ({ type: "node", id, lat, lon: 77.70, tags: { name, ...tags } });
+  await refreshCallLeads(overpass([
+    node(701, "Near PG", 12.951, { phone: "+91 98450 12345", "addr:street": "Outer Ring Road" }),
+    node(702, "Next PG", 12.955),
+    node(703, "Third PG", 12.96),
+    node(704, "Skipped PG", 12.9505),
+    node(705, "Added PG", 12.9502),
+    node(706, "Far PG", 13.09),
+    node(707, "Women's Hostel", 12.9501),
+    node(708, "Stanza Co-living", 12.958),
+  ]));
+  await setLeadStatus("node/704", "skipped");
+  const [p] = await db.select().from(pg).limit(1);
+  await markLeadAdded("node/705", p.id);
+  const rows = await unconfirmedNear(at, 2);
+  expect(rows.map((r) => r.name)).toEqual(["Near PG", "Next PG"]);
+  expect(Object.keys(rows[0])).toEqual(["osmId", "name", "address", "km"]);
+  expect(rows[0]).toMatchObject({ osmId: "node/701", address: "Outer Ring Road" });
+  // A bare "Women's Hostel" is usually a campus or college building; publicly, only names that say PG or co-living.
+  expect((await unconfirmedNear(at)).map((r) => r.name)).toEqual(["Near PG", "Next PG", "Stanza Co-living", "Third PG"]);
 });

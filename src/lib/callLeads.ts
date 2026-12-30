@@ -56,16 +56,29 @@ export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added
   return { added: ids.length - known.length, updated: known.length };
 }
 
+// ponytail: distance in JS over every lead (a few hundred); move to SQL if the table reaches tens of thousands.
+async function withinRadius(center: { lat: number; lng: number }, status: "new" | "skipped") {
+  const db = await getDb();
+  const leads = await db.select().from(callLead).where(eq(callLead.status, status));
+  return leads.map((l) => ({ ...l, km: haversineKm(l, center) }))
+    .filter((l) => l.km <= PARK_RADIUS_KM)
+    .sort((a, b) => a.km - b.km);
+}
+
 /** Leads within the park radius, nearest first: the ones still to call, or the skipped ones. */
 export async function leadsNear(parkId: number, o: { skipped?: boolean } = {}) {
   const db = await getDb();
   const [park] = await db.select().from(techPark).where(eq(techPark.id, parkId));
-  if (!park) return [];
-  // ponytail: distance in JS over every lead (a few hundred); move to SQL if the table reaches tens of thousands.
-  const leads = await db.select().from(callLead).where(eq(callLead.status, o.skipped ? "skipped" : "new"));
-  return leads.map((l) => ({ ...l, km: haversineKm(l, park) }))
-    .filter((l) => l.km <= PARK_RADIUS_KM)
-    .sort((a, b) => a.km - b.km);
+  return park ? withinRadius(park, o.skipped ? "skipped" : "new") : [];
+}
+
+// Public pages only list names that say what they are; "Women's Hostel" alone is often a campus or college building.
+const SAYS_PG = /\bPG\b|\bP\.G\b|paying guest|co-?\s?living|colive/i;
+
+/** Real PGs not yet checked, for public pages: name and place only, never the phone or status. */
+export async function unconfirmedNear(center: { lat: number; lng: number }, limit = 20) {
+  return (await withinRadius(center, "new")).filter((l) => SAYS_PG.test(l.name)).slice(0, limit)
+    .map(({ osmId, name, address, km }) => ({ osmId, name, address, km }));
 }
 
 export async function setLeadStatus(osmId: string, status: "skipped" | "new") {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ResultsView } from "@/components/ResultsView";
+import { unconfirmedNear } from "@/lib/callLeads";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { filtersSchema, getPark, searchPgs } from "@/lib/queries";
 import { recordVisit } from "@/lib/visits";
@@ -15,7 +16,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
   return (
     <ResultsView
       title={`PGs near ${park.name}`} topbar={park.name} center={{ lat: park.lat, lng: park.lng, label: park.name }}
-      results={results} f={f} mapView={sp.view === "map"} basePath={`/park/${park.id}`} rankPing
+      results={results} f={f} mapView={sp.view === "map"} basePath={`/park/${park.id}`} rankPing unconfirmed={await unconfirmedNear(park)}
       // pos: the card's place in this list, counted when the PG is opened or contacted (lib/rankStats.ts).
       pgHref={(id, pos, listQs) => `/pg/${id}?park=${park.id}${pos ? `&pos=${pos}` : ""}${listQs ? `&list=${encodeURIComponent(listQs)}` : ""}`}
       empty={(
