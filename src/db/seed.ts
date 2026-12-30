@@ -7,25 +7,25 @@ type NewPark = typeof techPark.$inferInsert;
 // Coordinates from OpenStreetMap (Nominatim, Dec 2026): the campus, or the middle of the area for Phase 1/2 and EPIP.
 // Global Village is mapped as Sattva Global City now; the old name is kept because people still search for it.
 const PARKS: NewPark[] = [
-  { name: "Infosys Electronic City", cluster: "Electronic City", lat: 12.8424, lng: 77.6614, status: "live" },
-  { name: "Wipro Electronic City", cluster: "Electronic City", lat: 12.839, lng: 77.6589, status: "live" },
-  { name: "Electronic City Phase 1", cluster: "Electronic City", lat: 12.8497, lng: 77.665, status: "live" },
-  { name: "Electronic City Phase 2", cluster: "Electronic City", lat: 12.842, lng: 77.6747, status: "live" },
-  { name: "RMZ Ecospace (Outer Ring Road)", cluster: "Outer Ring Road", lat: 12.9241, lng: 77.6811, status: "coming_soon" },
-  { name: "Embassy Tech Village", cluster: "Outer Ring Road", lat: 12.9307, lng: 77.6914, status: "coming_soon" },
-  { name: "Prestige Tech Park", cluster: "Outer Ring Road", lat: 12.9423, lng: 77.6936, status: "coming_soon" },
-  { name: "Cessna Business Park", cluster: "Outer Ring Road", lat: 12.9345, lng: 77.6951, status: "coming_soon" },
-  { name: "Embassy GolfLinks", cluster: "Outer Ring Road", lat: 12.9534, lng: 77.6443, status: "coming_soon" },
-  { name: "ITPL Whitefield", cluster: "Whitefield", lat: 12.9846, lng: 77.7377, status: "coming_soon" },
-  { name: "Brigade Tech Gardens", cluster: "Whitefield", lat: 12.9638, lng: 77.7201, status: "coming_soon" },
-  { name: "EPIP Zone", cluster: "Whitefield", lat: 12.9782, lng: 77.7246, status: "coming_soon" },
-  { name: "Bagmane Tech Park", cluster: "CV Raman Nagar", lat: 12.9788, lng: 77.6589, status: "coming_soon" },
-  { name: "Manyata Tech Park", cluster: "North Bengaluru", lat: 13.0483, lng: 77.6211, status: "coming_soon" },
-  { name: "Kirloskar Business Park", cluster: "North Bengaluru", lat: 13.0517, lng: 77.5953, status: "coming_soon" },
-  { name: "Global Village Tech Park", cluster: "Mysore Road", lat: 12.92, lng: 77.5004, status: "coming_soon" },
+  { name: "Infosys Electronic City", cluster: "Electronic City", lat: 12.8424, lng: 77.6614 },
+  { name: "Wipro Electronic City", cluster: "Electronic City", lat: 12.839, lng: 77.6589 },
+  { name: "Electronic City Phase 1", cluster: "Electronic City", lat: 12.8497, lng: 77.665 },
+  { name: "Electronic City Phase 2", cluster: "Electronic City", lat: 12.842, lng: 77.6747 },
+  { name: "RMZ Ecospace (Outer Ring Road)", cluster: "Outer Ring Road", lat: 12.9241, lng: 77.6811 },
+  { name: "Embassy Tech Village", cluster: "Outer Ring Road", lat: 12.9307, lng: 77.6914 },
+  { name: "Prestige Tech Park", cluster: "Outer Ring Road", lat: 12.9423, lng: 77.6936 },
+  { name: "Cessna Business Park", cluster: "Outer Ring Road", lat: 12.9345, lng: 77.6951 },
+  { name: "Embassy GolfLinks", cluster: "Outer Ring Road", lat: 12.9534, lng: 77.6443 },
+  { name: "ITPL Whitefield", cluster: "Whitefield", lat: 12.9846, lng: 77.7377 },
+  { name: "Brigade Tech Gardens", cluster: "Whitefield", lat: 12.9638, lng: 77.7201 },
+  { name: "EPIP Zone", cluster: "Whitefield", lat: 12.9782, lng: 77.7246 },
+  { name: "Bagmane Tech Park", cluster: "CV Raman Nagar", lat: 12.9788, lng: 77.6589 },
+  { name: "Manyata Tech Park", cluster: "North Bengaluru", lat: 13.0483, lng: 77.6211 },
+  { name: "Kirloskar Business Park", cluster: "North Bengaluru", lat: 13.0517, lng: 77.5953 },
+  { name: "Global Village Tech Park", cluster: "Mysore Road", lat: 12.92, lng: 77.5004 },
 ];
 
-/** Adds parks missing by name and keeps every park's area label current. Never changes status or coordinates of an existing park. */
+/** Adds parks missing by name and keeps every park's area label current. Never changes the coordinates of an existing park. */
 async function seedParks(db: Db) {
   const existing = new Map((await db.select({ id: techPark.id, name: techPark.name }).from(techPark)).map((p) => [p.name, p.id]));
   const missing = PARKS.filter((p) => !existing.has(p.name));

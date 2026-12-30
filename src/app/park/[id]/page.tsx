@@ -8,6 +8,7 @@ import { Meter } from "@/components/Meter";
 import { PageTransition } from "@/components/PageTransition";
 import { PgMap } from "@/components/PgMap";
 import { RankPing } from "@/components/RankPing";
+import { WaitlistForm } from "@/components/WaitlistForm";
 import { RevealItem } from "@/components/Reveal";
 import { TopbarTitle } from "@/components/AppNav";
 import { getDb } from "@/db";
@@ -46,17 +47,6 @@ const PRIORITY_CHIPS = [
 export default async function ParkPage({ params, searchParams }: PageProps<"/park/[id]">) {
   const park = await getPark(Number((await params).id) || 0);
   if (!park) notFound();
-  // A coming-soon park (reached by an old or edited link) gets a way forward instead of a 404.
-  if (park.status !== "live") return (
-    <PageTransition>
-      <TopbarTitle>{park.name}</TopbarTitle>
-      <section className="hero">
-        <h1>PGs near {park.name} are coming soon</h1>
-        <p className="lede">We&apos;re starting with Electronic City. Join the waitlist and we&apos;ll email you when {park.name} is ready.</p>
-        <p><Link className="btn" href="/#waitlist" transitionTypes={["nav-back"]}>Join the waitlist</Link></p>
-      </section>
-    </PageTransition>
-  );
   const sp = await searchParams;
   const f = filtersSchema.parse(sp);
   const mapView = sp.view === "map";
@@ -140,7 +130,14 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
               <p className="muted">Try a higher budget or any sharing.</p>
               <Link href={`/park/${park.id}`}>Clear filters</Link>
             </>
-          ) : <h2>No verified PGs near this park yet</h2>}
+          ) : (
+            <div className="stack">
+              <h2>No verified PGs near {park.name} yet</h2>
+              <p className="muted">Leave your email or number and we&apos;ll tell you when the first one is verified.</p>
+              <WaitlistForm park={{ id: park.id, name: park.name }} />
+              <p><Link href={`/list?park=${park.id}`}>Own a PG near here? List it</Link></p>
+            </div>
+          )}
         </div>
       ) : (
         <>

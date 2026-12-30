@@ -15,7 +15,6 @@ export async function joinWaitlist(
   const db = await getDb();
   const [park] = await db.select().from(techPark).where(eq(techPark.id, input.techParkId));
   if (!park) return { error: "Unknown tech park." };
-  if (park.status === "live") return { error: "That park is already live." };
   if (await tooMany("waitlist", ipHash, 5, 10)) return { error: "Too many sign-ups. Try again in a few minutes." };
 
   // Duplicate sign-ups succeed silently so the form never reveals who is already on the list.

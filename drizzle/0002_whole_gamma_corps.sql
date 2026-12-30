@@ -1,0 +1,1 @@
+ALTER TABLE "tech_park" DROP COLUMN "status";

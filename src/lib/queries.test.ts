@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { techPark } from "@/db/schema";
-import { filtersSchema, getPg, homePins, listParks, searchPgs } from "./queries";
+import { filtersSchema, getPark, getPg, homePins, listParks, searchPgs } from "./queries";
 
 let infosys: number, whitefield: number;
 beforeAll(async () => {
@@ -13,10 +13,10 @@ beforeAll(async () => {
   whitefield = (await db.select().from(techPark).where(eq(techPark.name, "ITPL Whitefield")))[0].id;
 });
 
-test("lists live parks before coming-soon ones", async () => {
-  const parks = await listParks();
-  expect(parks.slice(0, 4).every((p) => p.status === "live")).toBe(true);
-  expect(parks.slice(4).every((p) => p.status === "coming_soon")).toBe(true);
+test("every park is listed, and a park with no PGs opens with an empty list", async () => {
+  expect(await listParks()).toHaveLength(16);
+  expect(await getPark(whitefield)).not.toBeNull();
+  expect(await searchPgs(whitefield, {})).toEqual([]);
 });
 
 test("each park counts the verified PGs in range", async () => {
@@ -48,8 +48,7 @@ test("budget below every room gives an empty list", async () => {
   expect(await searchPgs(infosys, { maxRent: 1 })).toEqual([]);
 });
 
-test("coming-soon or unknown park gives null", async () => {
-  expect(await searchPgs(whitefield, {})).toBeNull();
+test("unknown park gives null", async () => {
   expect(await searchPgs(99999, {})).toBeNull();
 });
 

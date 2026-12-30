@@ -60,7 +60,7 @@ export async function travelMinutes(from: LatLng, to: LatLng, departAt: Date): P
 /** Computes missing or >30-day-old commute rows. Sequential on purpose: free-tier rate limits. */
 export async function refreshCommutes(opts: { pgId?: number; force?: boolean } = {}): Promise<number> {
   const db = await getDb();
-  const parks = await db.select().from(techPark).where(eq(techPark.status, "live"));
+  const parks = await db.select().from(techPark);
   const pgs = opts.pgId ? await db.select().from(pg).where(eq(pg.id, opts.pgId)) : await db.select().from(pg);
   const rows = await db.select().from(commute);
   const key = (c: { pgId: number; techParkId: number; slot: string }) => `${c.pgId}:${c.techParkId}:${c.slot}`;

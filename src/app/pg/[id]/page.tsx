@@ -45,7 +45,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
     <TopbarTitle>{pg.name}</TopbarTitle>
     {fromList && <RankPing event="open" n={fromList} />}
     <div>
-      {park?.status === "live" && <p className="back no-print"><Link href={backToList(String(park.id), typeof sp.list === "string" ? sp.list : null)!} transitionTypes={["nav-back"]}>Back to PGs near {park.name}</Link></p>}
+      {park && <p className="back no-print"><Link href={backToList(String(park.id), typeof sp.list === "string" ? sp.list : null)!} transitionTypes={["nav-back"]}>Back to PGs near {park.name}</Link></p>}
       <PgPhotos name={pg.name} ids={photoIds} />
       <div className="pg-layout">
       <div className="pg-main">

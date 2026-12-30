@@ -8,8 +8,7 @@ test("seed loads parks, PGs and rooms", async () => {
   const db = await getDb();
   await seed(db);
   const parks = await db.select().from(techPark);
-  expect(parks.filter((p) => p.status === "live")).toHaveLength(4);
-  expect(parks.filter((p) => p.status === "coming_soon")).toHaveLength(12);
+  expect(parks).toHaveLength(16);
   const pgs = await db.select().from(pg);
   expect(pgs).toHaveLength(8);
   for (const p of pgs) {
@@ -27,7 +26,6 @@ test("seeding again adds nothing twice and moves Manyata to North Bengaluru", as
   expect(parks).toHaveLength(16);
   expect(await db.select().from(pg)).toHaveLength(8);
   expect(parks.find((p) => p.name === "Manyata Tech Park")!.cluster).toBe("North Bengaluru");
-  expect(parks.find((p) => p.name === "Global Village Tech Park")!.status).toBe("coming_soon");
 });
 
 test("an existing database gets missing parks and new area names", async () => {

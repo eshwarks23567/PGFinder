@@ -40,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main className="wrap">{children}</main>
         <footer className="site-foot">
           <div className="wrap">
-            <span>Bengaluru, starting with Electronic City</span>
+            <span>PGs near Bengaluru tech parks</span>
             <Link href="/privacy">Privacy</Link>
           </div>
         </footer>

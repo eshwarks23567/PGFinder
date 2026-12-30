@@ -11,7 +11,6 @@ export const techPark = pgTable("tech_park", {
   cluster: text().notNull(),
   lat: doublePrecision().notNull(),
   lng: doublePrecision().notNull(),
-  status: text({ enum: ["live", "coming_soon"] }).notNull(),
 });
 
 export const pg = pgTable("pg", {

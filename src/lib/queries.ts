@@ -35,21 +35,21 @@ export type SearchResult = Ranked<Candidate> & {
   lng: number;
 };
 
-/** Live parks first. pgCount = verified PGs in range, the same set searchPgs starts from. */
+/** All parks by name. pgCount = verified PGs in range, the same set searchPgs starts from. */
 export async function listParks(): Promise<(Park & { pgCount: number })[]> {
   const db = await getDb();
   const parks = await db.select().from(techPark).orderBy(asc(techPark.name));
   const pgs = await db.select({ lat: pg.lat, lng: pg.lng }).from(pg).where(isNotNull(pg.verifiedAt));
   const withCount = parks.map((p) => ({ ...p, pgCount: pgs.filter((x) => haversineKm(x, p) <= PARK_RADIUS_KM).length }));
-  return [...withCount.filter((p) => p.status === "live"), ...withCount.filter((p) => p.status !== "live")];
+  return withCount;
 }
 
-/** Price pins for the home map: verified PGs near any live park, each with its cheapest room. */
+/** Price pins for the home map: verified PGs near any park, each with its cheapest room. */
 export async function homePins(): Promise<{ id: number; name: string; lat: number; lng: number; rent: number }[]> {
   const db = await getDb();
-  const live = await db.select().from(techPark).where(eq(techPark.status, "live"));
+  const parks = await db.select().from(techPark);
   const pgs = (await db.select({ id: pg.id, name: pg.name, lat: pg.lat, lng: pg.lng }).from(pg).where(isNotNull(pg.verifiedAt)))
-    .filter((p) => live.some((park) => haversineKm(p, park) <= PARK_RADIUS_KM));
+    .filter((p) => parks.some((park) => haversineKm(p, park) <= PARK_RADIUS_KM));
   if (!pgs.length) return [];
   const rooms = await db.select({ pgId: room.pgId, rent: room.rent, vacancies: room.vacancies }).from(room).where(inArray(room.pgId, pgs.map((p) => p.id)));
   return pgs.flatMap((p) => {
@@ -86,11 +86,11 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-/** null when the park is unknown or not live. */
+/** null when the park is unknown. */
 // ponytail: loads all PGs and filters in JS; fine for a few thousand PGs, move filters into SQL beyond that.
 export async function searchPgs(parkId: number, f: Filters): Promise<SearchResult[] | null> {
   const park = await getPark(parkId);
-  if (!park || park.status !== "live") return null;
+  if (!park) return null;
   const db = await getDb();
 
   // Spec anti-goal: no listing without a last-verified date. Unverified PGs stay reachable by link (QR posters).
@@ -142,7 +142,7 @@ export async function getPg(id: number) {
   const commutes = await db
     .select({ parkId: techPark.id, park: techPark.name, slot: commute.slot, minutes: commute.minutes, source: commute.source })
     .from(commute).innerJoin(techPark, eq(commute.techParkId, techPark.id))
-    .where(and(eq(commute.pgId, id), eq(techPark.status, "live")));
+    .where(eq(commute.pgId, id));
   const reviews = await db
     .select({
       id: review.id, food: review.food, cleanliness: review.cleanliness, safety: review.safety,

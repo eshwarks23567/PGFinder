@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { haversineKm, nextWeekdayAt, refreshCommutes, travelMinutes } from "./commute";
+import { haversineKm, nextWeekdayAt, PARK_RADIUS_KM, refreshCommutes, travelMinutes } from "./commute";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 
@@ -47,10 +47,15 @@ test("all providers failing falls through to the estimate", async () => {
   expect((await travelMinutes(infosys, wipro, new Date())).source).toBe("estimate");
 });
 
-test("refreshCommutes writes am+pm for every in-range pair once", async () => {
+test("refreshCommutes writes am+pm for every in-range pair once, every park included", async () => {
   vi.stubEnv("TOMTOM_KEY", ""); vi.stubEnv("ORS_KEY", "");
-  await seed(await getDb());
-  expect(await refreshCommutes()).toBe(4 * 8 * 2);
+  const db = await getDb();
+  await seed(db);
+  const { pg, techPark } = await import("@/db/schema");
+  const [pgs, parks] = [await db.select().from(pg), await db.select().from(techPark)];
+  const pairs = pgs.flatMap((p) => parks.filter((k) => haversineKm(p, k) <= PARK_RADIUS_KM)).length;
+  expect(pairs).toBeGreaterThan(4 * 8); // more than the four Electronic City parks
+  expect(await refreshCommutes()).toBe(pairs * 2);
   expect(await refreshCommutes()).toBe(0);
 });
 

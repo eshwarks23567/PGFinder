@@ -10,8 +10,8 @@ beforeAll(async () => {
   const db = await getDb();
   await seed(db);
   const parks = await db.select().from(techPark);
-  soon = parks.find((p) => p.status === "coming_soon")!.id;
-  live = parks.find((p) => p.status === "live")!.id;
+  soon = parks.find((p) => p.name === "ITPL Whitefield")!.id;
+  live = parks.find((p) => p.name === "Infosys Electronic City")!.id;
 });
 
 const join = (contact: string, techParkId = soon, ip = "ip-a") => joinWaitlist({ contact, techParkId, consent: true }, ip);
@@ -33,8 +33,8 @@ test("joining twice is fine and stores one row", async () => {
   expect(rows).toHaveLength(1);
 });
 
-test("live parks have no waitlist", async () => {
-  expect(await join("b@example.com", live)).toEqual({ error: "That park is already live." });
+test("any park takes sign-ups, even one that already has PGs", async () => {
+  expect(await join("b@example.com", live)).toEqual({ ok: true });
 });
 
 test("consent is required", async () => {
