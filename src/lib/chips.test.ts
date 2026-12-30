@@ -29,3 +29,8 @@ test("back to the list keeps its filters and sort, nothing else", () => {
   expect(backToList("abc", "gender=male")).toBeNull();
   expect(backToList(null, null)).toBeNull();
 });
+
+test("back to the list keeps the priority and drops the card position", () => {
+  expect(backToList("1", "priority=food&gender=female&pos=3")).toBe("/park/1?gender=female&priority=food");
+  expect(backToList("1", "sort=rent")).toBe("/park/1?sort=rent"); // old links still map sort to a priority
+});

@@ -7,7 +7,7 @@ export function toggleParam(params: Record<string, string | undefined>, key: str
   return s ? `?${s}` : "";
 }
 
-const LIST_KEYS = ["max_rent", "gender", "sharing", "sort"];
+const LIST_KEYS = ["max_rent", "gender", "sharing", "priority", "sort"];
 /** Where a PG page's back button goes: its park list with the filters and sort the visitor had. null without a valid park. */
 export function backToList(park: string | null, list: string | null): string | null {
   if (!park || !/^\d+$/.test(park)) return null;
