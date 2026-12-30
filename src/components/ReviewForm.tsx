@@ -1,9 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Stepper, { Step } from "./reactbits/Stepper";
-import { stepComplete, type ReviewDraft } from "@/lib/reviewSteps";
+import { postReview, stepComplete, type ReviewDraft } from "@/lib/reviewSteps";
 
 type ScoreKey = "food" | "cleanliness" | "safety";
+const REDUCE = "(prefers-reduced-motion: reduce)";
+const onMotionChange = (cb: () => void) => { const m = matchMedia(REDUCE); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); };
+const MISSING = ["", "Rate all three to continue", "", "Write at least 20 characters to continue", "Choose your proof and tick the box to send"];
 const WORDS = ["", "very poor", "poor", "okay", "good", "excellent"];
 
 /** 1–5 as tappable buttons: a radio group, so arrow keys and screen readers work as usual. */
@@ -31,22 +34,23 @@ export function ReviewForm({ pgId }: { pgId: number }) {
   const [proof, setProof] = useState<File | null>(null);
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
+  const [tried, setTried] = useState(false); // pressed Next on an unfinished step: say what's missing
+  const reduced = useSyncExternalStore(onMotionChange, () => matchMedia(REDUCE).matches, () => false);
   const draft: ReviewDraft = { ...d, proof: proof !== null };
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((x) => ({ ...x, [k]: v }));
 
   async function submit() {
-    if (!proof || state === "sending") return;
+    if (!proof || state === "sending" || !stepComplete(4, draft)) return;
     setState("sending");
     setError("");
     const fd = new FormData();
     for (const k of ["food", "cleanliness", "safety", "depositReturned", "text"] as const) fd.set(k, String(d[k]));
     if (d.consent) fd.set("consent", "on");
     fd.set("proof", proof);
-    const res = await fetch(`/api/pgs/${pgId}/reviews`, { method: "POST", body: fd });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    const problem = await postReview(pgId, fd);
+    if (problem) {
       setState("idle");
-      return setError(data.error ?? "Your review couldn't be sent. Try again.");
+      return setError(problem);
     }
     setState("done");
   }
@@ -59,12 +63,19 @@ export function ReviewForm({ pgId }: { pgId: number }) {
       </div>
     );
   }
+  const ready = stepComplete(step, draft) && state !== "sending";
   return (
     <div className="review-steps">
-      <Stepper step={step} onStepChange={(n) => setStep(n as 1 | 2 | 3 | 4)} onFinalStepCompleted={submit}
-        indicator="numbers" transition="slide" linear theme="light" accentColor="#10855f" frame={false} width="100%"
+      <p id="step-missing" className="step-missing small" role="status">{tried && !stepComplete(step, draft) ? MISSING[step] : ""}</p>
+      {/* aria-disabled, not disabled: a disabled button drops keyboard focus; the click is blocked and the hint says why. */}
+      <Stepper step={step} onStepChange={(n) => { setStep(n as 1 | 2 | 3 | 4); setTried(false); }} onFinalStepCompleted={submit}
+        indicator="numbers" transition={reduced ? "none" : "slide"} linear theme="light" accentColor="#10855f" frame={false} width="100%"
         nextButtonText="Next" completeButtonText={state === "sending" ? "Sending review" : "Send review"}
-        nextButtonProps={{ disabled: !stepComplete(step, draft) || state === "sending" }}>
+        nextButtonProps={{
+          "aria-disabled": !ready || undefined,
+          "aria-describedby": tried && !ready ? "step-missing" : undefined,
+          onClick: (e) => { if (!ready) { e.preventDefault(); setTried(true); } },
+        }}>
         <Step title="Rate it">
           <div className="stack">
             <Score id="food" label="Food" value={d.food} onChange={(v) => set("food", v)} />

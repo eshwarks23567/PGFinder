@@ -22,12 +22,14 @@ export function HomeHero({ parks, pins }: { parks: Park[]; pins: HomePin[] }) {
   const reduced = useSyncExternalStore(subscribe, () => matchMedia("(prefers-reduced-motion: reduce)").matches, () => false);
   const [active, setActive] = useState(0);
   const [held, setHeld] = useState(false);
+  // Once someone touches, drags or tabs into the map, stop cycling for good: never pull the map away from them.
+  const [handsOn, setHandsOn] = useState(false);
   // Before the first change the whole map shows (no focus), so the first glide reads as "zooming in on a park".
   const [moved, setMoved] = useState(false);
   const rotator = useRef<RotatingTextRef>(null);
-  const cycling = parks.length > 1 && !reduced;
+  const cycling = parks.length > 1 && !reduced && !handsOn;
   const point = (i: number) => { rotator.current?.jumpTo(i); setActive(i); setMoved(true); setHeld(true); };
-  const release = () => setHeld(false);
+  const release = (e: React.SyntheticEvent<HTMLElement>) => { if (document.activeElement !== e.currentTarget) setHeld(false); };
   let i = 0; // one stagger across every row
 
   return (
@@ -47,7 +49,7 @@ export function HomeHero({ parks, pins }: { parks: Park[]; pins: HomePin[] }) {
         <p className="lede">Pick your tech park. We rank the PGs around it by commute time, rent and what verified residents say.</p>
       </div>
       {pins.length > 0 && (
-        <div className="home-map">
+        <div className="home-map" onPointerDown={() => setHandsOn(true)} onFocus={() => setHandsOn(true)} onWheel={() => setHandsOn(true)}>
           <PgMap tall pins={pins.map((p) => ({ lat: p.lat, lng: p.lng, label: p.name, price: shortRupees(p.rent), href: `/pg/${p.id}`, detail: `From ${shortRupees(p.rent)} a month` }))}
             parks={parks.map((p) => ({ lat: p.lat, lng: p.lng, label: p.name }))}
             focus={moved && parks[active] ? parks[active] : null} />
@@ -63,7 +65,7 @@ export function HomeHero({ parks, pins }: { parks: Park[]; pins: HomePin[] }) {
                 return (
                   <li key={p.id} style={{ "--i": i++ } as React.CSSProperties}>
                     <Link href={`/park/${p.id}`} transitionTypes={["nav-forward"]} data-active={moved && n === active ? "" : undefined}
-                      onPointerEnter={() => point(n)} onPointerLeave={release} onFocus={() => point(n)} onBlur={release}>
+                      onPointerEnter={() => point(n)} onPointerLeave={release} onFocus={() => point(n)} onBlur={() => setHeld(false)}>
                       {p.name}
                       <span className="count">{p.pgCount === 0 ? "No PGs yet" : `${p.pgCount} ${p.pgCount === 1 ? "PG" : "PGs"}`}</span>
                     </Link>

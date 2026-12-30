@@ -191,6 +191,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .photos { margin-top: 16px; max-width: 44rem; }
 .photos .photo, .photo-placeholder { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius-l); background: var(--surface); }
 .photos .carousel-card .photo, .photos .carousel-card .photo-placeholder { height: 100%; border-radius: 0; }
+.photos .carousel-container { width: 100%; }
+.photos .carousel-viewport { height: auto !important; aspect-ratio: 16 / 10; } /* inline height starts from a 300px guess */
 .photo-placeholder { display: grid; place-items: center; border: 1px solid var(--line); }
 .photos > .photo-placeholder { aspect-ratio: 21 / 8; }
 .photo-placeholder span { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; color: var(--emerald-ink); background: var(--card); width: 5.5rem; height: 5.5rem; border-radius: 50%; display: grid; place-items: center; box-shadow: var(--shadow-s); }
@@ -296,7 +298,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Area headings (home and waitlist) */
 /* Review form: React Bits Stepper on the app's tokens; scores as tappable 1-5 */
 .review-steps .stepper { --stepper-radius: var(--radius-l); font-family: inherit; max-width: 36rem; }
-.review-steps .stepper__button--next:disabled { opacity: 0.45; cursor: not-allowed; }
+.review-steps { display: flex; flex-direction: column; }
+.review-steps .stepper__button--next[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.step-missing { order: 1; min-height: 1.25rem; margin: 8px 0 0; color: var(--red); }
+.step-missing:empty { min-height: 0; margin: 0; }
 .score { border: 0; padding: 0; margin: 0; }
 .score legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .score-options { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
