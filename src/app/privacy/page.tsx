@@ -11,6 +11,7 @@ export default function Privacy() {
         <li><b>Proof of stay:</b> the file you upload with a review. Only our admin sees it, and we delete it as soon as the review is approved or rejected.</li>
         <li><b>Waitlist:</b> the email or phone number you give us, to tell you when PGs near your tech park are listed.</li>
         <li><b>PG listings:</b> what an owner sends us about their PG, including their mobile number. We show the number only if they ticked the box. Listings we haven&apos;t checked yet are deleted with the owner&apos;s account.</li>
+        <li><b>Place search:</b> what you type in the search box is sent to OpenStreetMap&apos;s search service (Nominatim) to find the place. We keep the search text to answer the same search faster, never who searched.</li>
         <li><b>Usage:</b> an anonymous cookie that counts visits, and a scrambled (hashed) version of your IP address to stop spam. We can&apos;t recover your IP address from it.</li>
       </ul>
       <h2>What we don&apos;t do</h2>

@@ -10,7 +10,7 @@ import { PgPhotos } from "@/components/PgPhotos";
 import { RankPing } from "@/components/RankPing";
 import { TopbarTitle } from "@/components/AppNav";
 import { fromRent, genderText, rupees, verifiedText } from "@/lib/format";
-import { backToList } from "@/lib/chips";
+import { backToList, backToNear } from "@/lib/chips";
 import { googleEnabled, mapsLink } from "@/lib/google";
 import { getPark, getPg } from "@/lib/queries";
 import { currentUser } from "@/auth";
@@ -24,6 +24,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
   const { pg, rooms, photoIds, commutes, reviews, averages } = d;
   const sp = await searchParams;
   const parkId = Number(sp.park) || 0;
+  const nearBack = backToNear(typeof sp.near === "string" ? sp.near : null);
   const pos = Number(sp.pos);
   const fromList = Number.isInteger(pos) && pos >= 1 && pos <= 50 ? pos : undefined; // opened from a list card
   const park = parkId ? await getPark(parkId) : null;
@@ -48,6 +49,7 @@ export default async function PgPage({ params, searchParams }: PageProps<"/pg/[i
     {fromList && <RankPing event="open" n={fromList} />}
     <div>
       {park && <p className="back no-print"><Link href={backToList(String(park.id), typeof sp.list === "string" ? sp.list : null)!} transitionTypes={["nav-back"]}>Back to PGs near {park.name}</Link></p>}
+      {!park && nearBack && <p className="back no-print"><Link href={nearBack} transitionTypes={["nav-back"]}>Back to PGs near {new URLSearchParams(String(sp.near)).get("label")?.split(",")[0] || "your search"}</Link></p>}
       <PgPhotos name={pg.name} ids={photoIds} />
       <div className="pg-layout">
       <div className="pg-main">

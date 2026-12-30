@@ -153,7 +153,7 @@ export function ResultsView({
                 <RevealItem style={{ "--i": i } as React.CSSProperties}>
                   <Link className="result" href={pgHref(r.id, i + 1, listQs)} transitionTypes={["nav-forward"]}>
                     {/* Same names on the PG page: the meter and name morph into its header. */}
-                    {live ? <p className="km" aria-label={`${r.distanceKm.toFixed(1)} km away`}><b>{r.distanceKm.toFixed(1)}</b> km</p>
+                    {live ? <div className="meter"><span className="min">{r.distanceKm.toFixed(1)}</span> <span className="unit">km away</span></div>
                       : <ViewTransition name={`meter-${r.id}`} share="morph" default="none"><Meter minutes={r.amMinutes} /></ViewTransition>}
                     <div>
                       <div className="result-top">
@@ -167,7 +167,6 @@ export function ResultsView({
                       </div>
                       <p className="muted small">{r.address}</p>
                       <p><span className="rent">{rupees(r.rent)}</span> a month · {r.matchingSharing === 1 ? "single room" : `${r.matchingSharing} sharing`}</p>
-                      {live && <p className="small">{r.distanceKm.toFixed(1)} km away</p>}
                       {!live && (r.pmMinutes !== null || (!allEstimated && r.commuteSource && r.commuteSource !== "tomtom")) && (
                         <p className="small">
                           {r.pmMinutes !== null && <>{r.pmMinutes} min back at 6 pm</>}

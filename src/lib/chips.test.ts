@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { backToList, toggleParam } from "./chips";
+import { backToNear, backToList, toggleParam } from "./chips";
 
 test("sets a param and keeps the others", () => {
   expect(toggleParam({ gender: "female", sort: "rent" }, "max_rent", "8000")).toBe("?gender=female&sort=rent&max_rent=8000");
@@ -33,4 +33,12 @@ test("back to the list keeps its filters and sort, nothing else", () => {
 test("back to the list keeps the priority and drops the card position", () => {
   expect(backToList("1", "priority=food&gender=female&pos=3")).toBe("/park/1?gender=female&priority=food");
   expect(backToList("1", "sort=rent")).toBe("/park/1?sort=rent"); // old links still map sort to a priority
+});
+
+test("backToNear keeps only allowed keys and stays on /near", () => {
+  expect(backToNear("q=HSR%20%26%20X&lat=12.9&lng=77.6&label=HSR&mode=live&evil=1&max_rent=9000"))
+    .toBe("/near?q=HSR+%26+X&lat=12.9&lng=77.6&label=HSR&mode=live&max_rent=9000");
+  expect(backToNear("q=%E0%B2%95%E0%B3%8B&lat=12.9&lng=77.6&label=%E0%B2%95%E0%B3%8B")).toBe("/near?q=%E0%B2%95%E0%B3%8B&lat=12.9&lng=77.6&label=%E0%B2%95%E0%B3%8B");
+  expect(backToNear(null)).toBeNull();
+  expect(backToNear("q=HSR&label=HSR")).toBeNull();
 });

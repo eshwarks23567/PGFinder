@@ -17,3 +17,13 @@ export function backToList(park: string | null, list: string | null): string | n
   const s = q.toString();
   return `/park/${park}${s ? `?${s}` : ""}`;
 }
+
+const NEAR_KEYS = ["q", "lat", "lng", "label", "mode", ...LIST_KEYS];
+/** Where a PG page's back button goes after a place search: /near with only known keys. null without a place. */
+export function backToNear(near: string | null): string | null {
+  const from = new URLSearchParams(near ?? "");
+  if (!from.get("lat") || !from.get("lng")) return null;
+  const q = new URLSearchParams();
+  for (const k of NEAR_KEYS) if (from.get(k)) q.set(k, from.get(k)!);
+  return `/near?${q}`;
+}
