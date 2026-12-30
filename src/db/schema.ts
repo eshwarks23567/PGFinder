@@ -125,6 +125,7 @@ export const callLead = pgTable("call_lead", {
   osmId: text().primaryKey(),
   name: text().notNull(),
   address: text().notNull().default(""),
+  area: text().notNull().default(""), // nearest OpenStreetMap neighbourhood
   lat: doublePrecision().notNull(),
   lng: doublePrecision().notNull(),
   phone: text(),

@@ -13,6 +13,7 @@ const QUERY = `[out:json][timeout:60];
   nwr["name"~"(\\\\bPG\\\\b|P\\\\.G|Paying Guest|Co-?Living|Coliving|Hostel)",i](${BOX});
   nwr["tourism"="hostel"]["name"](${BOX});
   nwr["building"="dormitory"]["name"](${BOX});
+  node["place"~"^(suburb|neighbourhood|quarter)$"]["name"](${BOX});
 );
 out center tags;`;
 // Student and tourist hostels aren't PGs.
@@ -38,14 +39,24 @@ export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added
   } catch {
     return { error: DOWN };
   }
+  // Neighbourhood names come back in the same request; each PG is named after the nearest one.
+  const places = elements.filter((e) => e.tags?.place && e.lat !== undefined && e.lon !== undefined)
+    .map((e) => ({ name: e.tags!.name, lat: e.lat!, lng: e.lon! }));
+  // ponytail: every PG against every place (a few hundred × a few hundred); fine at refresh time.
+  const areaOf = (at: { lat: number; lng: number }) =>
+    places.reduce<{ name: string; km: number }>((best, p) => {
+      const km = haversineKm(p, at);
+      return km < best.km ? { name: p.name, km } : best;
+    }, { name: "", km: Infinity }).name;
   const rows = new Map<string, typeof callLead.$inferInsert>();
   for (const e of elements) {
     const t = e.tags ?? {};
+    if (t.place) continue;
     const name = t.name?.trim();
     const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
     if (!name || NOT_PG.test(name) || STREET.test(name) || t.highway || lat === undefined || lng === undefined) continue;
     const address = t["addr:full"] ?? ["addr:housenumber", "addr:street", "addr:suburb", "addr:city", "addr:postcode"].map((k) => t[k]).filter(Boolean).join(", ");
-    rows.set(`${e.type}/${e.id}`, { osmId: `${e.type}/${e.id}`, name, address, lat, lng, phone: t.phone ?? t["contact:phone"] ?? null });
+    rows.set(`${e.type}/${e.id}`, { osmId: `${e.type}/${e.id}`, name, address, area: areaOf({ lat, lng }), lat, lng, phone: t.phone ?? t["contact:phone"] ?? null });
   }
   if (!rows.size) return { added: 0, updated: 0 };
   const db = await getDb();
@@ -53,7 +64,7 @@ export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added
   const known = await db.select({ id: callLead.osmId }).from(callLead).where(inArray(callLead.osmId, ids));
   await db.insert(callLead).values([...rows.values()]).onConflictDoUpdate({
     target: callLead.osmId,
-    set: { name: sql`excluded.name`, address: sql`excluded.address`, lat: sql`excluded.lat`, lng: sql`excluded.lng`, phone: sql`excluded.phone`, updatedAt: new Date() },
+    set: { name: sql`excluded.name`, address: sql`excluded.address`, area: sql`excluded.area`, lat: sql`excluded.lat`, lng: sql`excluded.lng`, phone: sql`excluded.phone`, updatedAt: new Date() },
   });
   return { added: ids.length - known.length, updated: known.length };
 }

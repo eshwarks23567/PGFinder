@@ -136,3 +136,10 @@ test("streets named after PGs are neither stored nor listed", async () => {
   await db.insert(callLead).values({ osmId: "way/804", name: "Old PG Cross", lat: 13.2505, lng: 77.4 });
   expect((await unconfirmedNear(at)).map((r) => r.name)).toEqual(["Lakeview PG"]);
 });
+
+test("refresh names each PG after the nearest neighbourhood", async () => {
+  const place = (id: number, name: string, lat: number, lon: number) => ({ type: "node", id, lat, lon, tags: { place: "suburb", name } });
+  await refreshCallLeads(overpass([SAI, place(9001, "Electronic City Phase 1", 12.846, 77.666), place(9002, "Hebbal", 13.0, 77.6)]));
+  expect((await getLead("node/101"))?.area).toBe("Electronic City Phase 1");
+  expect(await getLead("node/9001")).toBeNull();
+});
