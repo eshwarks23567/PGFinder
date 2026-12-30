@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { pg, techPark } from "@/db/schema";
-import { getLead, leadsNear, markLeadAdded, refreshCallLeads, setLeadStatus } from "./callLeads";
+import { getLead, leadMobile, leadsNear, markLeadAdded, refreshCallLeads, setLeadStatus } from "./callLeads";
 
 const overpass = (elements: unknown[]) => vi.fn(async () => new Response(JSON.stringify({ elements }), { status: 200 }));
 const SAI = {
@@ -68,4 +68,13 @@ test("markLeadAdded links the PG, and deleting the PG keeps the lead", async () 
   expect((await leadsNear(infosys)).map((l) => l.osmId)).toEqual(["node/101"]);
   await db.delete(pg).where(eq(pg.id, p.id));
   expect(await getLead("node/505")).toMatchObject({ status: "added", pgId: null });
+});
+
+test("leadMobile takes the first mobile and never a Bengaluru landline", () => {
+  expect(leadMobile("098450 12345, 080 2345 6789")).toBe("919845012345");
+  expect(leadMobile("080 2345 6789; +91 98450 12345")).toBe("919845012345");
+  expect(leadMobile("+91 80 1234 5678")).toBeNull();
+  expect(leadMobile("+91-80-2345-6789")).toBeNull();
+  expect(leadMobile("+91 80501 23456")).toBe("918050123456");
+  expect(leadMobile(null)).toBeNull();
 });

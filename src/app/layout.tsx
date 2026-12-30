@@ -42,6 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="wrap">
             <span>PGs near Bengaluru tech parks</span>
             <Link href="/privacy">Privacy</Link>
+            <a href="https://www.openstreetmap.org/copyright">Some listings found via OpenStreetMap</a>
           </div>
         </footer>
         <TabBar signedIn={!!u} admin={!!u && isAdmin(u.email)} />

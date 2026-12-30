@@ -7,6 +7,7 @@ import { requireAdmin } from "@/auth";
 import { getDb } from "@/db";
 import { pg, photo } from "@/db/schema";
 import { markVerified, pgFormValues, pgInput, savePg } from "@/lib/admin";
+import { markLeadAdded, refreshCallLeads, setLeadStatus } from "@/lib/callLeads";
 import { refreshCommutes } from "@/lib/commute";
 import { findPlace } from "@/lib/google";
 import { previewImport, runImport, type ImportRow } from "@/lib/importCsv";
@@ -20,13 +21,15 @@ const idOf = (fd: FormData) => Number(fd.get("id")) || 0;
 export async function savePgAction(fd: FormData) {
   await requireAdmin();
   const raw = String(fd.get("id"));
+  const lead = raw === "new" ? String(fd.get("lead") ?? "") : "";
   const parsed = pgInput.safeParse(pgFormValues(fd));
   if (!parsed.success) {
     const i = parsed.error.issues[0];
-    back(raw, { error: `${i.path.join(".") || "Form"}: ${i.message}` });
+    back(raw, { error: `${i.path.join(".") || "Form"}: ${i.message}`, ...(lead && { lead }) });
     return;
   }
   const id = await savePg(raw === "new" ? null : Number(raw), parsed.data);
+  if (lead) await markLeadAdded(lead, id);
   await refreshCommutes({ pgId: id, force: true });
   revalidatePath("/", "layout");
   back(id, { saved: "1" });
@@ -102,4 +105,19 @@ export async function importAction(_prev: ImportState, fd: FormData): Promise<Im
   const text = await file.text();
   const { rows, error } = await previewImport(text);
   return { text, error, rows: rows.map(({ row, name, status, message }) => ({ row, name, status, message })) };
+}
+
+const callsUrl = (fd: FormData, extra: Record<string, string> = {}) =>
+  `/admin/calls?${new URLSearchParams({ park: String(fd.get("park") ?? ""), ...(fd.get("skipped") && { skipped: "1" }), ...extra })}`;
+
+export async function refreshLeadsAction(fd: FormData) {
+  await requireAdmin();
+  const r = await refreshCallLeads();
+  redirect(callsUrl(fd, "error" in r ? { error: r.error } : { found: `Found ${r.added} new, updated ${r.updated}.` }));
+}
+
+export async function setLeadStatusAction(fd: FormData) {
+  await requireAdmin();
+  await setLeadStatus(String(fd.get("osmId")), fd.get("status") === "new" ? "new" : "skipped");
+  redirect(callsUrl(fd));
 }

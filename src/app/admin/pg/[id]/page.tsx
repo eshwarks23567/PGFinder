@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db";
 import { photo, pg, room } from "@/db/schema";
+import { getLead, leadMobile, leadTel } from "@/lib/callLeads";
 import { verifiedText } from "@/lib/format";
 import { googleEnabled } from "@/lib/google";
 import {
@@ -21,6 +22,8 @@ export default async function EditPg({ params, searchParams }: PageProps<"/admin
   const rooms = p ? await db.select().from(room).where(eq(room.pgId, p.id)) : [];
   const photos = p ? await db.select({ id: photo.id }).from(photo).where(eq(photo.pgId, p.id)) : [];
   const roomFor = (n: number) => rooms.find((r) => r.sharing === n);
+  const lead = isNew && typeof q.lead === "string" ? await getLead(q.lead) : null;
+  const mobile = leadMobile(lead?.phone ?? null);
 
   return (
     <>
@@ -29,17 +32,19 @@ export default async function EditPg({ params, searchParams }: PageProps<"/admin
       {/* submittedBy is the account id, which is the owner's lowercased email. */}
       {p?.source === "owner" && <p className="small">Listed by an owner ({p.submittedBy ?? "account deleted"})</p>}
       {p?.source === "import" && <p className="small">Imported</p>}
+      {lead && <p className="small">From OpenStreetMap{lead.phone ? <>: call <a href={leadTel(lead.phone)}>{lead.phone}</a></> : ", no phone listed"}. Fill in what the owner tells you.</p>}
       {typeof q.error === "string" && <p className="error" role="alert">{q.error}</p>}
       {q.saved && <p className="notice" role="status">Saved.</p>}
       {typeof q.google === "string" && <p className="notice" role="status">Linked to Google Maps place: {q.google}. If that&apos;s the wrong place, unlink it below.</p>}
 
       <form action={savePgAction} className="stack">
         <input type="hidden" name="id" value={p ? p.id : "new"} />
-        <label>Name<input name="name" required defaultValue={p?.name} /></label>
-        <label>Address<input name="address" required defaultValue={p?.address} /></label>
+        {lead && <input type="hidden" name="lead" value={lead.osmId} />}
+        <label>Name<input name="name" required defaultValue={p?.name ?? lead?.name} /></label>
+        <label>Address<input name="address" required defaultValue={p?.address ?? lead?.address} /></label>
         <div className="row">
-          <label style={{ flex: 1 }}>Latitude<input name="lat" required inputMode="decimal" defaultValue={p?.lat} placeholder="12.8456" /></label>
-          <label style={{ flex: 1 }}>Longitude<input name="lng" required inputMode="decimal" defaultValue={p?.lng} placeholder="77.6603" /></label>
+          <label style={{ flex: 1 }}>Latitude<input name="lat" required inputMode="decimal" defaultValue={p?.lat ?? lead?.lat} placeholder="12.8456" /></label>
+          <label style={{ flex: 1 }}>Longitude<input name="lng" required inputMode="decimal" defaultValue={p?.lng ?? lead?.lng} placeholder="77.6603" /></label>
         </div>
         <p className="small muted">In Google Maps, long-press the PG&apos;s gate and copy the two numbers shown.</p>
         <label>For
@@ -53,7 +58,7 @@ export default async function EditPg({ params, searchParams }: PageProps<"/admin
         </div>
         <label>Food<input name="food" defaultValue={p?.food} placeholder="e.g. Breakfast and dinner, veg only" /></label>
         <label>Rules<textarea name="rules" defaultValue={p?.rules} placeholder="Gate timings, visitors, smoking, alcohol" /></label>
-        <label>Owner&apos;s mobile<input name="ownerPhone" required inputMode="tel" defaultValue={p ? `+${p.ownerPhone}` : ""} /></label>
+        <label>Owner&apos;s mobile<input name="ownerPhone" required inputMode="tel" defaultValue={p ? `+${p.ownerPhone}` : mobile ? `+${mobile}` : ""} /></label>
         <label className="check"><input type="checkbox" name="phonePublic" defaultChecked={p?.phonePublic} /> <span>The owner agreed to show this number publicly</span></label>
 
         <h2>Rooms</h2>

@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { lead, pg, room, visit } from "@/db/schema";
-import { metrics, pgInput, savePg, waitingPgs } from "./admin";
+import { metrics, pgInput, removeSamples, savePg, waitingPgs } from "./admin";
 
 vi.mock("@/auth", () => ({ currentUser: async () => ({ id: "x@y.com", email: "x@y.com", name: "" }) }));
 
@@ -76,4 +76,13 @@ test("unverified PGs wait for a check, newest first, with where they came from",
   expect(waiting.find((w) => w.id === newer)).toMatchObject({ name: "Newer Waiting", source: "owner" });
   const verified = (await db.select({ id: pg.id, at: pg.verifiedAt }).from(pg)).filter((p) => p.at).map((p) => p.id);
   expect(ids.some((id) => verified.includes(id))).toBe(false);
+});
+
+test("removeSamples deletes only the Sample PGs", async () => {
+  const db = await getDb();
+  const real = await savePg(null, pgInput.parse({ ...valid, name: "Real PG" }));
+  expect(await removeSamples()).toBe(8);
+  const names = (await db.select({ name: pg.name }).from(pg)).map((r) => r.name);
+  expect(names.some((n) => /^Sample PG \d+$/.test(n))).toBe(false);
+  expect((await db.select().from(pg).where(eq(pg.id, real)))[0]?.name).toBe("Real PG");
 });

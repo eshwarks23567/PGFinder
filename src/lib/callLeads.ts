@@ -2,6 +2,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { callLead, techPark } from "@/db/schema";
 import { haversineKm, PARK_RADIUS_KM } from "./commute";
+import { normalizeIndianPhone } from "./phone";
 
 export type CallLead = typeof callLead.$inferSelect;
 
@@ -82,3 +83,16 @@ export async function getLead(osmId: string): Promise<CallLead | null> {
   const [l] = await db.select().from(callLead).where(eq(callLead.osmId, osmId));
   return l ?? null;
 }
+
+/** First mobile in an OpenStreetMap phone tag ("a, b" or "a; b"). "080 …" and "+91 80 …" are Bengaluru landlines, though their digits pass as mobiles. */
+export function leadMobile(phone: string | null): string | null {
+  for (const part of (phone ?? "").split(/[,;/]/)) {
+    if (/^\s*(\+?91[\s-]*)?\(?0?80\)?[\s-]/.test(part)) continue;
+    const n = normalizeIndianPhone(part);
+    if (n) return n;
+  }
+  return null;
+}
+
+/** tel: link for the first number in an OpenStreetMap phone tag. */
+export const leadTel = (phone: string) => `tel:${phone.split(/[,;/]/)[0].replace(/[^\d+]/g, "")}`;

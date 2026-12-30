@@ -1,4 +1,4 @@
-import { count, countDistinct, desc, eq, gte, isNotNull, isNull } from "drizzle-orm";
+import { count, countDistinct, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { lead, pg, review, room, techPark, visit, waitlist } from "@/db/schema";
@@ -108,4 +108,10 @@ export async function pendingReviews() {
     createdAt: review.createdAt,
   }).from(review).innerJoin(pg, eq(review.pgId, pg.id))
     .where(eq(review.status, "pending")).orderBy(review.createdAt);
+}
+
+/** Deletes the invented "Sample PG n" listings; their rooms, photos, commutes and reviews go with them by cascade. */
+export async function removeSamples(): Promise<number> {
+  const db = await getDb();
+  return (await db.delete(pg).where(sql`${pg.name} ~ '^Sample PG [0-9]+$'`).returning({ id: pg.id })).length;
 }
