@@ -169,3 +169,15 @@ test("unconfirmedNear filters by the gender in the name and carries the area", a
   expect(all.map((r) => r.gender)).toEqual(["female", "male", "any", null]);
   expect(all.every((r) => r.area === "Test Nagar")).toBe(true);
 });
+
+test("a nearby suburb names the area before a smaller neighbourhood; a far one doesn't", async () => {
+  const place = (id: number, kind: string, name: string, lat: number) => ({ type: "node", id, lat, lon: 77.2, tags: { place: kind, name } });
+  const pgAt = (id: number, lat: number) => ({ type: "node", id, lat, lon: 77.2, tags: { name: `PG ${id}` } });
+  // PG 951: suburb 1.7 km away, neighbourhood 0.3 km away. PG 952: suburb 5 km away, neighbourhood 0.2 km away.
+  await refreshCallLeads(overpass([
+    pgAt(951, 13.7), place(9201, "suburb", "HSR Layout", 13.715), place(9202, "neighbourhood", "Sector 7", 13.7027),
+    pgAt(952, 13.9), place(9203, "suburb", "Far Suburb", 13.945), place(9204, "quarter", "Phase 1", 13.9018),
+  ]));
+  expect((await getLead("node/951"))?.area).toBe("HSR Layout");
+  expect((await getLead("node/952"))?.area).toBe("Phase 1");
+});

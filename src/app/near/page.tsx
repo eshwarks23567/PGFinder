@@ -57,6 +57,7 @@ export default async function NearPage({ searchParams }: PageProps<"/near">) {
   const f = filtersSchema.parse(sp);
   if (live && f.priority === "commute") f.priority = undefined; // no commute to weigh when living near the place
   const results = await searchAround(place, f, { near: live });
+  const areaPgs = await unconfirmedNear(place, { gender: f.gender });
   await recordVisit();
   const fixed = { q: q || undefined, lat: String(place.lat), lng: String(place.lng), label: place.label, mode: live ? "live" : undefined };
   const filters = { max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), priority: f.priority };
@@ -66,7 +67,7 @@ export default async function NearPage({ searchParams }: PageProps<"/near">) {
   return (
     <ResultsView
       title={`PGs near ${short}`} topbar={short} center={{ ...place, label: place.label }} results={results} f={f}
-      mapView={sp.view === "map"} basePath="/near" fixed={fixed} rankPing={false} live={live} unconfirmed={await unconfirmedNear(place)}
+      mapView={sp.view === "map"} basePath="/near" fixed={fixed} rankPing={false} live={live} unconfirmed={areaPgs}
       estimateNote="Commute times are estimates from distance"
       pgHref={(id, _pos, listQs) => `/pg/${id}?near=${encodeURIComponent(listQs)}`}
       modeChips={(
@@ -77,7 +78,7 @@ export default async function NearPage({ searchParams }: PageProps<"/near">) {
       )}
       empty={(
         <div className="stack">
-          <h2>No verified PGs near {short} yet</h2>
+          <h2>{areaPgs.length ? "None of these are verified yet" : `No verified PGs near ${short} yet`}</h2>
           <p><Link href="/list">Own a PG near here? List it</Link></p>
           <PlaceSearch />
         </div>

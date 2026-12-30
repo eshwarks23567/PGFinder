@@ -39,15 +39,20 @@ export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added
   } catch {
     return { error: DOWN };
   }
-  // Neighbourhood names come back in the same request; each PG is named after the nearest one.
+  // Area names come back in the same request. A suburb ("HSR Layout") within 2.5 km names the area; otherwise the
+  // nearest smaller neighbourhood does, since some well-known areas ("Electronics City Phase 1") aren't suburbs.
   const places = elements.filter((e) => e.tags?.place && e.lat !== undefined && e.lon !== undefined)
-    .map((e) => ({ name: e.tags!.name, lat: e.lat!, lng: e.lon! }));
+    .map((e) => ({ name: e.tags!.name, suburb: e.tags!.place === "suburb", lat: e.lat!, lng: e.lon! }));
   // ponytail: every PG against every place (a few hundred × a few hundred); fine at refresh time.
-  const areaOf = (at: { lat: number; lng: number }) =>
-    places.reduce<{ name: string; km: number }>((best, p) => {
+  const nearest = (at: { lat: number; lng: number }, list: typeof places) =>
+    list.reduce<{ name: string; km: number }>((best, p) => {
       const km = haversineKm(p, at);
       return km < best.km ? { name: p.name, km } : best;
-    }, { name: "", km: Infinity }).name;
+    }, { name: "", km: Infinity });
+  const areaOf = (at: { lat: number; lng: number }) => {
+    const suburb = nearest(at, places.filter((p) => p.suburb));
+    return suburb.km <= 2.5 ? suburb.name : nearest(at, places).name;
+  };
   const rows = new Map<string, typeof callLead.$inferInsert>();
   for (const e of elements) {
     const t = e.tags ?? {};
