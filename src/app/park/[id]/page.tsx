@@ -1,18 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
 import { ResultsView } from "@/components/ResultsView";
 import { WaitlistForm } from "@/components/WaitlistForm";
-import { getDb } from "@/db";
-import { visit } from "@/db/schema";
 import { filtersSchema, getPark, searchPgs } from "@/lib/queries";
-
-async function recordVisit() {
-  const vid = (await cookies()).get("vid")?.value;
-  if (!vid) return;
-  const db = await getDb();
-  await db.insert(visit).values({ day: new Date().toISOString().slice(0, 10), visitorId: vid }).onConflictDoNothing();
-}
+import { recordVisit } from "@/lib/visits";
 
 export default async function ParkPage({ params, searchParams }: PageProps<"/park/[id]">) {
   const park = await getPark(Number((await params).id) || 0);

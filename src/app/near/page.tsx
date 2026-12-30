@@ -6,6 +6,7 @@ import { TopbarTitle } from "@/components/AppNav";
 import { toggleParam } from "@/lib/chips";
 import { findPlaces, inBengaluru, type Place } from "@/lib/places";
 import { filtersSchema, searchAround } from "@/lib/queries";
+import { recordVisit } from "@/lib/visits";
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim() : "");
 
@@ -55,6 +56,7 @@ export default async function NearPage({ searchParams }: PageProps<"/near">) {
   const f = filtersSchema.parse(sp);
   if (live && f.priority === "commute") f.priority = undefined; // no commute to weigh when living near the place
   const results = await searchAround(place, f, { near: live });
+  await recordVisit();
   const fixed = { q: q || undefined, lat: String(place.lat), lng: String(place.lng), label: place.label, mode: live ? "live" : undefined };
   const filters = { max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), priority: f.priority };
   const modeHref = (mode: string) => `/near${toggleParam({ ...fixed, ...filters, mode: undefined, priority: mode && f.priority === "commute" ? undefined : f.priority }, "mode", mode)}`;

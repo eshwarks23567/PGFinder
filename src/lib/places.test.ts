@@ -62,3 +62,11 @@ test("inBengaluru", () => {
   expect(inBengaluru(19, 72.8)).toBe(false);
   expect(inBengaluru(NaN, 77.6)).toBe(false);
 });
+
+test("lookups are spaced at least a second apart (OpenStreetMap's limit)", async () => {
+  const at: number[] = [];
+  const f = vi.fn(async () => { at.push(Date.now()); return new Response("[]", { status: 200 }); });
+  await Promise.all([findPlaces("spacing one", f), findPlaces("spacing two", f)]);
+  expect(f).toHaveBeenCalledTimes(2);
+  expect(at[1] - at[0]).toBeGreaterThanOrEqual(1000);
+});
