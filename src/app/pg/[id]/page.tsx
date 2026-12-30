@@ -13,11 +13,13 @@ import { fromRent, genderText, rupees, verifiedText } from "@/lib/format";
 import { backToList } from "@/lib/chips";
 import { googleEnabled, mapsLink } from "@/lib/google";
 import { getPark, getPg } from "@/lib/queries";
+import { currentUser } from "@/auth";
+import { isAdmin } from "@/lib/roles";
 
 const yesNo = (v: boolean | null) => (v === null ? "Not yet" : v ? "Yes" : "No");
 
 export default async function PgPage({ params, searchParams }: PageProps<"/pg/[id]">) {
-  const d = await getPg(Number((await params).id) || 0);
+  const d = await getPg(Number((await params).id) || 0, { admin: isAdmin((await currentUser())?.email) });
   if (!d) notFound();
   const { pg, rooms, photoIds, commutes, reviews, averages } = d;
   const sp = await searchParams;

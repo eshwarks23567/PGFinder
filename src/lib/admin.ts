@@ -34,8 +34,10 @@ export type PgInput = z.infer<typeof pgInput>;
 /** Admin form → pgInput shape. Room rows are fixed: one per sharing 1–4, skipped when rent is blank. */
 export function pgFormValues(fd: FormData) {
   const s = (k: string) => String(fd.get(k) ?? "");
+  // Google Maps copies "12.8456, 77.6603" as one string; accept it pasted into the latitude box.
+  const [lat, lng] = s("lat").includes(",") ? s("lat").split(",").map((x) => x.trim()) : [s("lat"), s("lng")];
   return {
-    name: s("name"), address: s("address"), lat: s("lat"), lng: s("lng"), gender: s("gender"),
+    name: s("name"), address: s("address"), lat, lng, gender: s("gender"),
     deposit: s("deposit"), noticeDays: s("noticeDays"), rules: s("rules"), food: s("food"),
     ownerPhone: s("ownerPhone"), phonePublic: fd.get("phonePublic") === "on",
     onlineRating: s("onlineRating"), onlineCount: s("onlineCount"), onlineSummary: s("onlineSummary"),

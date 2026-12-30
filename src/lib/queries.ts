@@ -21,9 +21,13 @@ export const filtersSchema = z
   .transform(({ max_rent, sort, priority, ...f }) =>
     ({ ...f, maxRent: max_rent, priority: priority ?? (sort === "rent" ? "price" : sort) }) as Filters);
 
-type PublicPg = Omit<typeof pg.$inferSelect, "ownerPhone">;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropping the field is the point
-const withoutPhone = ({ ownerPhone: _, ...rest }: typeof pg.$inferSelect): PublicPg => rest;
+type PublicPg = Omit<typeof pg.$inferSelect, "ownerPhone" | "submittedBy" | "source">;
+// The owner's phone and the lister's account (an email) never leave the server.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropping the fields is the point
+const publicFields = ({ ownerPhone: _p, submittedBy: _s, source: _o, ...rest }: typeof pg.$inferSelect): PublicPg => rest;
+
+/** An owner's listing nobody has checked is hidden from everyone but the admin; admin drafts stay reachable by link (QR posters). */
+export const hiddenListing = (p: { source: string; verifiedAt: Date | null }) => p.source === "owner" && p.verifiedAt === null;
 
 export type SearchResult = Ranked<Candidate> & {
   name: string;
@@ -133,10 +137,10 @@ export async function searchPgs(parkId: number, f: Filters): Promise<SearchResul
   return rankPgs(rows, { maxRent: f.maxRent, medianRent, priority: f.priority });
 }
 
-export async function getPg(id: number) {
+export async function getPg(id: number, o: { admin?: boolean } = {}) {
   const db = await getDb();
   const p = (await db.select().from(pg).where(eq(pg.id, id)))[0];
-  if (!p) return null;
+  if (!p || (hiddenListing(p) && !o.admin)) return null;
   const rooms = await db.select().from(room).where(eq(room.pgId, id)).orderBy(asc(room.sharing));
   const photoIds = (await db.select({ id: photo.id }).from(photo).where(eq(photo.pgId, id))).map((x) => x.id);
   const commutes = await db
@@ -154,7 +158,7 @@ export async function getPg(id: number) {
   const avg = (k: "food" | "cleanliness" | "safety") =>
     reviews.length ? reviews.reduce((s, r) => s + r[k], 0) / reviews.length : null;
   return {
-    pg: withoutPhone(p),
+    pg: publicFields(p),
     rooms,
     photoIds,
     commutes,

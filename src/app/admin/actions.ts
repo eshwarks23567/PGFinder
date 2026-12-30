@@ -2,6 +2,7 @@
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireAdmin } from "@/auth";
 import { getDb } from "@/db";
 import { pg, photo } from "@/db/schema";
@@ -89,7 +90,9 @@ const MAX_BYTES = 200 * 1024;
 export async function importAction(_prev: ImportState, fd: FormData): Promise<ImportState> {
   await requireAdmin();
   if (fd.get("intent") === "import") {
-    const { imported } = await runImport(String(fd.get("text") ?? ""));
+    const { imported, ids } = await runImport(String(fd.get("text") ?? ""));
+    // Up to ~18 routing calls per PG: run after the response so a big import can't time out the request.
+    after(async () => { for (const pgId of ids) await refreshCommutes({ pgId }); });
     revalidatePath("/admin");
     return { imported };
   }

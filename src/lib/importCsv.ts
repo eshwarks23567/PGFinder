@@ -1,7 +1,6 @@
 import { getDb } from "@/db";
 import { pg } from "@/db/schema";
 import { pgInput, savePg, type PgInput } from "./admin";
-import { refreshCommutes } from "./commute";
 
 export const CSV_HEADER = "name,address,lat,lng,gender,deposit,notice_days,owner_phone,phone_public,sharing,rent,free_beds,food,rules";
 export const MAX_PGS = 100;
@@ -10,6 +9,7 @@ export type ImportRow = { row: number; name: string; status: "ready" | "error" |
 
 /** RFC 4180-style: quoted fields may hold commas, doubled quotes and newlines. Drops a BOM and blank lines. */
 export function parseCsv(text: string): string[][] {
+  // A quote left open would swallow the rest of the file into one cell; refuse it instead (previewImport reports it).
   const out: string[][] = [];
   let row: string[] = [], field = "", quoted = false;
   const s = text.replace(/^\uFEFF/, "");
@@ -25,6 +25,7 @@ export function parseCsv(text: string): string[][] {
     else if (c === "\n" || c === "\r") { if (c === "\r" && s[i + 1] === "\n") i++; endRow(); }
     else field += c;
   }
+  if (quoted) throw new Error('A quote (") is never closed, so the rows after it can\'t be read. Check for a stray quote mark.');
   if (field || row.length) endRow();
   return out;
 }
@@ -35,7 +36,9 @@ const COLUMN: Record<string, string> = { noticeDays: "notice_days", ownerPhone: 
 
 /** Groups rows into PGs (same name and address) and checks each; nothing is saved. Row numbers are spreadsheet rows (header is 1). */
 export async function previewImport(text: string): Promise<{ rows: ImportRow[]; error?: string }> {
-  const [head, ...records] = parseCsv(text);
+  let parsed: string[][];
+  try { parsed = parseCsv(text); } catch (e) { return { rows: [], error: (e as Error).message }; }
+  const [head, ...records] = parsed;
   if (!head || head.map((h) => h.trim().toLowerCase()).join(",") !== CSV_HEADER) {
     return { rows: [], error: `The first row must be exactly: ${CSV_HEADER}` };
   }
@@ -71,15 +74,10 @@ export async function previewImport(text: string): Promise<{ rows: ImportRow[]; 
   return { rows };
 }
 
-/** Saves the ready PGs from a fresh preview, unverified and marked as imported, then works out their commutes. */
-export async function runImport(text: string): Promise<{ imported: number }> {
+/** Saves the ready PGs from a fresh preview, unverified and marked as imported. Their commutes are the caller's to start. */
+export async function runImport(text: string): Promise<{ imported: number; ids: number[] }> {
   const { rows } = await previewImport(text);
-  let imported = 0;
-  for (const r of rows) {
-    if (r.status !== "ready") continue;
-    const id = await savePg(null, r.input!, { source: "import" });
-    await refreshCommutes({ pgId: id });
-    imported++;
-  }
-  return { imported };
+  const ids: number[] = [];
+  for (const r of rows) if (r.status === "ready") ids.push(await savePg(null, r.input!, { source: "import" }));
+  return { imported: ids.length, ids };
 }

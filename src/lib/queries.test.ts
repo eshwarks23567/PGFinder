@@ -2,7 +2,8 @@ import { beforeAll, expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
-import { techPark } from "@/db/schema";
+import { pg as pgTable, techPark } from "@/db/schema";
+import { pgInput, savePg } from "./admin";
 import { filtersSchema, getPark, getPg, homePins, listParks, searchPgs } from "./queries";
 
 let infosys: number, whitefield: number;
@@ -125,4 +126,23 @@ test("home pins are verified PGs near live parks with their cheapest rent", asyn
   expect(pins.every((p) => p.rent > 0 && Number.isFinite(p.lat))).toBe(true);
   const pg1 = pins.find((p) => p.name === "Sample PG 1")!;
   expect(pg1.rent).toBe(7500);
+});
+
+test("public PG data leaves out who listed it", async () => {
+  const d = (await getPg(1))!;
+  expect(d.pg).not.toHaveProperty("submittedBy");
+  expect(d.pg).not.toHaveProperty("source");
+  expect(d.pg).not.toHaveProperty("ownerPhone");
+});
+
+test("an owner's listing stays hidden until verified, except to the admin", async () => {
+  const input = pgInput.parse({
+    name: "Hidden Owner PG", address: "1 Road", lat: 12.845, lng: 77.665, gender: "any", deposit: 1, noticeDays: 30,
+    ownerPhone: "9845012345", phonePublic: true, onlineRating: null, onlineCount: null, rooms: [{ sharing: 2, rent: 8000, vacancies: 1 }],
+  });
+  const id = await savePg(null, input, { source: "owner" });
+  expect(await getPg(id)).toBeNull();
+  expect(await getPg(id, { admin: true })).not.toBeNull();
+  await (await getDb()).update(pgTable).set({ verifiedAt: new Date() }).where(eq(pgTable.id, id));
+  expect(await getPg(id)).not.toBeNull();
 });

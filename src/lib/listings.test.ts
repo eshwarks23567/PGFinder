@@ -2,7 +2,7 @@ import { beforeAll, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
-import { pg, room, user } from "@/db/schema";
+import { commute, pg, room, user } from "@/db/schema";
 import { submitListing } from "./listings";
 import { listingForm } from "./listings.fixture";
 
@@ -15,7 +15,7 @@ beforeAll(async () => {
 
 test("a listing is saved unverified, marked as the owner's", async () => {
   const r = await submitListing("l1@x.com", listingForm({ name: "Owner One PG", onlineRating: "5", onlineSummary: "great" }));
-  expect(r).toEqual({ ok: true, name: "Owner One PG" });
+  expect(r).toMatchObject({ ok: true, name: "Owner One PG" });
   const db = await getDb();
   const [p] = await db.select().from(pg).where(eq(pg.name, "Owner One PG"));
   expect(p).toMatchObject({ verifiedAt: null, source: "owner", submittedBy: "l1@x.com", onlineRating: null, onlineSummary: null });
@@ -42,4 +42,17 @@ test("the owner's number stays hidden unless they tick to show it", async () => 
   const db = await getDb();
   expect((await db.select().from(pg).where(eq(pg.name, "Hidden Phone PG")))[0].phonePublic).toBe(false);
   expect((await db.select().from(pg).where(eq(pg.name, "Shown Phone PG")))[0].phonePublic).toBe(true);
+});
+
+test("coordinates pasted as one pair are split", async () => {
+  await submitListing("l1@x.com", listingForm({ name: "Pasted Pair PG", lat: "12.845600, 77.660300", lng: "" }));
+  const [p] = await (await getDb()).select().from(pg).where(eq(pg.name, "Pasted Pair PG"));
+  expect([p.lat, p.lng]).toEqual([12.8456, 77.6603]);
+});
+
+test("a listing doesn't wait for commute times", async () => {
+  await submitListing("l1@x.com", listingForm({ name: "No Wait PG" }));
+  const db = await getDb();
+  const [p] = await db.select().from(pg).where(eq(pg.name, "No Wait PG"));
+  expect(await db.select().from(commute).where(eq(commute.pgId, p.id))).toHaveLength(0);
 });

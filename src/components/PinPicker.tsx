@@ -44,7 +44,9 @@ export function PinPicker({ parks, parkSelect, lat, lng }: { parks: PickerPark[]
   }, [parks, parkSelect, lat, lng]);
 
   const typed = (key: "lat" | "lng", value: string) => {
-    const next = { ...pos, [key]: value };
+    // Google Maps copies "12.8456, 77.6603" as one string: split a pasted pair into both boxes.
+    const [a, b] = value.split(",").map((x) => x.trim());
+    const next = b !== undefined ? { lat: a, lng: b } : { ...pos, [key]: value };
     setPos(next);
     if (Number(next.lat) && Number(next.lng)) api.current?.move(Number(next.lat), Number(next.lng));
   };

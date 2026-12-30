@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { refreshCommutes } from "@/lib/commute";
 import { currentUser } from "@/auth";
 import { submitListing } from "@/lib/listings";
 
@@ -14,6 +16,7 @@ export async function submitListingAction(prev: ListingState, fd: FormData): Pro
     const values = Object.fromEntries([...fd.entries()].filter(([k, v]) => typeof v === "string" && !k.startsWith("$")).map(([k, v]) => [k, v as string]));
     return { attempt: prev.attempt + 1, error: r.error, values };
   }
+  after(() => refreshCommutes({ pgId: r.id })); // can take seconds per park; the owner needn't wait
   revalidatePath("/admin");
   return { attempt: prev.attempt + 1, done: r.name };
 }

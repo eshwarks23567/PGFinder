@@ -2,7 +2,7 @@ import { beforeAll, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
-import { pg, room } from "@/db/schema";
+import { commute, pg, room } from "@/db/schema";
 import { CSV_HEADER, parseCsv, previewImport, runImport } from "./importCsv";
 
 const row = (name: string, o: Partial<Record<string, string>> = {}) => {
@@ -49,17 +49,26 @@ test("more than 100 PGs is refused", async () => {
 });
 
 test("imported PGs are unverified, marked as imported, with their rooms", async () => {
-  expect(await runImport(csv(row("Imported PG"), row("Imported PG", { sharing: "1", rent: "12000", phone_public: "yes" })))).toEqual({ imported: 1 });
+  const result = await runImport(csv(row("Imported PG"), row("Imported PG", { sharing: "1", rent: "12000", phone_public: "yes" })));
+  expect(result.imported).toBe(1);
   const db = await getDb();
   const [p] = await db.select().from(pg).where(eq(pg.name, "Imported PG"));
   expect(p).toMatchObject({ verifiedAt: null, source: "import", submittedBy: null, phonePublic: false });
   expect(await db.select().from(room).where(eq(room.pgId, p.id))).toHaveLength(2);
+  expect(result.ids).toEqual([p.id]);
+  expect(await db.select().from(commute).where(eq(commute.pgId, p.id))).toHaveLength(0); // worked out after the response
 });
 
 test("importing twice skips what's already listed", async () => {
   const text = csv(row("Twice PG"), row("Bad Twice PG", { owner_phone: "1" }));
-  expect(await runImport(text)).toEqual({ imported: 1 });
+  expect((await runImport(text)).imported).toBe(1);
   const { rows } = await previewImport(text);
   expect(rows[0]).toMatchObject({ status: "duplicate", message: "Already listed" });
-  expect(await runImport(text)).toEqual({ imported: 0 });
+  expect((await runImport(text)).imported).toBe(0);
+});
+
+test("a quote that is never closed is reported, not swallowed", async () => {
+  const r = await previewImport(csv(row("Before PG"), 'After PG,"5 Road,12.8,77.6,male,1,30,9845012345,no,2,8000,1,,', row("Last PG")));
+  expect(r.rows).toEqual([]);
+  expect(r.error).toContain("quote");
 });
