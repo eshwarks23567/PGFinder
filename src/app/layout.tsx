@@ -14,6 +14,8 @@ export const metadata: Metadata = {
   description: "Pick your tech park and budget. See PGs ranked by commute time, rent and verified resident reviews.",
   applicationName: "PG Finder",
   appleWebApp: { capable: true, title: "PG Finder", statusBarStyle: "default" },
+  // Google Search Console's HTML-tag check, which proves to Google's sign-in review that this site is ours.
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
 };
 export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
 

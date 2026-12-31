@@ -6,7 +6,7 @@ export default function Privacy() {
       <p>This notice explains what PG Finder collects, why, and how you can have it deleted, in line with India&apos;s Digital Personal Data Protection Act, 2023.</p>
       <h2>What we collect</h2>
       <ul>
-        <li><b>When you sign in with Google:</b> your name and email address, so we can tie your reviews to you and stop duplicate reviews.</li>
+        <li><b>When you sign in with Google:</b> your name and email address, so we can tie your reviews to you and stop duplicate reviews. We ask Google for nothing else: not your contacts, mail, files or location.</li>
         <li><b>Reviews:</b> your ratings and text. We publish them with your first name only.</li>
         <li><b>Proof of stay:</b> the file you upload with a review. Only our admin sees it, and we delete it as soon as the review is approved or rejected.</li>
         <li><b>Waitlist:</b> the email or phone number you give us, to tell you when PGs near your tech park are listed.</li>
