@@ -95,7 +95,7 @@ const RotatingText = forwardRef<RotatingTextRef, RotatingTextProps>(function Rot
       <motion.span className="text-rotate text-rotate-highlight" style={{ width, backgroundColor: highlightColor, color: textColor }}>
         <span className="sr-only">{texts[active]}</span>
         <span ref={contentRef} className="text-rotate-highlight-content">
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence mode="popLayout" initial={false}>
             <motion.span key={active} className="text-rotate" aria-hidden="true">
               {words.map((word, i) => (
                 <span key={i} className="text-rotate-word">
