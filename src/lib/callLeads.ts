@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { callLead, techPark } from "@/db/schema";
-import { haversineKm, PARK_RADIUS_KM } from "./commute";
+import { estimateMinutes, haversineKm, PARK_RADIUS_KM } from "./commute";
 import { normalizeIndianPhone } from "./phone";
 
 export type CallLead = typeof callLead.$inferSelect;
@@ -13,6 +13,7 @@ const QUERY = `[out:json][timeout:60];
   nwr["name"~"(\\\\bPG\\\\b|P\\\\.G|Paying Guest|Co-?Living|Coliving|Hostel)",i](${BOX});
   nwr["tourism"="hostel"]["name"](${BOX});
   nwr["building"="dormitory"]["name"](${BOX});
+  node["place"~"^(suburb|neighbourhood|quarter)$"]["name"](${BOX});
 );
 out center tags;`;
 // Student and tourist hostels aren't PGs.
@@ -38,14 +39,29 @@ export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added
   } catch {
     return { error: DOWN };
   }
+  // Area names come back in the same request. A suburb ("HSR Layout") within 2.5 km names the area; otherwise the
+  // nearest smaller neighbourhood does, since some well-known areas ("Electronics City Phase 1") aren't suburbs.
+  const places = elements.filter((e) => e.tags?.place && e.lat !== undefined && e.lon !== undefined)
+    .map((e) => ({ name: e.tags!.name, suburb: e.tags!.place === "suburb", lat: e.lat!, lng: e.lon! }));
+  // ponytail: every PG against every place (a few hundred × a few hundred); fine at refresh time.
+  const nearest = (at: { lat: number; lng: number }, list: typeof places) =>
+    list.reduce<{ name: string; km: number }>((best, p) => {
+      const km = haversineKm(p, at);
+      return km < best.km ? { name: p.name, km } : best;
+    }, { name: "", km: Infinity });
+  const areaOf = (at: { lat: number; lng: number }) => {
+    const suburb = nearest(at, places.filter((p) => p.suburb));
+    return suburb.km <= 2.5 ? suburb.name : nearest(at, places).name;
+  };
   const rows = new Map<string, typeof callLead.$inferInsert>();
   for (const e of elements) {
     const t = e.tags ?? {};
+    if (t.place) continue;
     const name = t.name?.trim();
     const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
     if (!name || NOT_PG.test(name) || STREET.test(name) || t.highway || lat === undefined || lng === undefined) continue;
     const address = t["addr:full"] ?? ["addr:housenumber", "addr:street", "addr:suburb", "addr:city", "addr:postcode"].map((k) => t[k]).filter(Boolean).join(", ");
-    rows.set(`${e.type}/${e.id}`, { osmId: `${e.type}/${e.id}`, name, address, lat, lng, phone: t.phone ?? t["contact:phone"] ?? null });
+    rows.set(`${e.type}/${e.id}`, { osmId: `${e.type}/${e.id}`, name, address, area: areaOf({ lat, lng }), lat, lng, phone: t.phone ?? t["contact:phone"] ?? null });
   }
   if (!rows.size) return { added: 0, updated: 0 };
   const db = await getDb();
@@ -53,7 +69,7 @@ export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added
   const known = await db.select({ id: callLead.osmId }).from(callLead).where(inArray(callLead.osmId, ids));
   await db.insert(callLead).values([...rows.values()]).onConflictDoUpdate({
     target: callLead.osmId,
-    set: { name: sql`excluded.name`, address: sql`excluded.address`, lat: sql`excluded.lat`, lng: sql`excluded.lng`, phone: sql`excluded.phone`, updatedAt: new Date() },
+    set: { name: sql`excluded.name`, address: sql`excluded.address`, area: sql`excluded.area`, lat: sql`excluded.lat`, lng: sql`excluded.lng`, phone: sql`excluded.phone`, updatedAt: new Date() },
   });
   return { added: ids.length - known.length, updated: known.length };
 }
@@ -79,10 +95,23 @@ export async function leadsNear(parkId: number, o: { skipped?: boolean } = {}) {
 // Public pages only list names that say what they are; "Women's Hostel" alone is often a campus or college building.
 const SAYS_PG = /\bPG\b|\bP\.G\b|paying guest|co-?\s?living|colive/i;
 
-/** Real PGs not yet checked, for public pages: name and place only, never the phone or status. */
-export async function unconfirmedNear(center: { lat: number; lng: number }, limit = 20) {
-  return (await withinRadius(center, "new")).filter((l) => SAYS_PG.test(l.name)).slice(0, limit)
-    .map(({ osmId, name, address, km }) => ({ osmId, name, address, km }));
+const FEMALE = /ladies|women|girls|\bfemale\b|\bwomen'?s\b/i;
+const MALE = /\bgents\b|\bmen\b|\bmen'?s\b|\bboys\b|\bmale\b/i;
+
+/** Who a PG takes, only when its own name says so ("for Ladies", "Gents PG"); null when it doesn't. */
+export function nameGender(name: string): "male" | "female" | "any" | null {
+  const f = FEMALE.test(name), m = MALE.test(name);
+  return f && m ? "any" : f ? "female" : m ? "male" : null;
+}
+
+/** Real PGs not yet checked, for public pages: name, place and what the name says, never the phone or status.
+ * With a gender filter, only PGs whose name says they take that gender. */
+export async function unconfirmedNear(center: { lat: number; lng: number }, o: { gender?: "male" | "female" } = {}, limit = 20) {
+  return (await withinRadius(center, "new")).filter((l) => SAYS_PG.test(l.name))
+    .map(({ osmId, name, address, area, lat, lng, km }) =>
+      ({ osmId, name, address, area, km, minutes: estimateMinutes({ lat, lng }, center), gender: nameGender(name) }))
+    .filter((l) => !o.gender || l.gender === o.gender || l.gender === "any")
+    .slice(0, limit);
 }
 
 export async function setLeadStatus(osmId: string, status: "skipped" | "new") {

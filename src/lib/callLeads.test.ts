@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { callLead, pg, techPark } from "@/db/schema";
-import { addedAs, getLead, leadMobile, leadsNear, markLeadAdded, refreshCallLeads, setLeadStatus, unconfirmedNear } from "./callLeads";
+import { addedAs, getLead, leadMobile, leadsNear, markLeadAdded, nameGender, refreshCallLeads, setLeadStatus, unconfirmedNear } from "./callLeads";
+import { estimateMinutes } from "./commute";
 
 const overpass = (elements: unknown[]) => vi.fn(async () => new Response(JSON.stringify({ elements }), { status: 200 }));
 const SAI = {
@@ -114,9 +115,10 @@ test("unconfirmedNear lists PGs still to call, nearest first, without phones", a
   await setLeadStatus("node/704", "skipped");
   const [p] = await db.select().from(pg).limit(1);
   await markLeadAdded("node/705", p.id);
-  const rows = await unconfirmedNear(at, 2);
+  const rows = await unconfirmedNear(at, {}, 2);
   expect(rows.map((r) => r.name)).toEqual(["Near PG", "Next PG"]);
-  expect(Object.keys(rows[0])).toEqual(["osmId", "name", "address", "km"]);
+  expect(Object.keys(rows[0])).toEqual(["osmId", "name", "address", "area", "km", "minutes", "gender"]);
+  expect(rows[0].minutes).toBe(estimateMinutes({ lat: 12.951, lng: 77.70 }, at));
   expect(rows[0]).toMatchObject({ osmId: "node/701", address: "Outer Ring Road" });
   // A bare "Women's Hostel" is usually a campus or college building; publicly, only names that say PG or co-living.
   expect((await unconfirmedNear(at)).map((r) => r.name)).toEqual(["Near PG", "Next PG", "Stanza Co-living", "Third PG"]);
@@ -135,4 +137,47 @@ test("streets named after PGs are neither stored nor listed", async () => {
   // Rows stored before this rule existed stay hidden too.
   await db.insert(callLead).values({ osmId: "way/804", name: "Old PG Cross", lat: 13.2505, lng: 77.4 });
   expect((await unconfirmedNear(at)).map((r) => r.name)).toEqual(["Lakeview PG"]);
+});
+
+test("refresh names each PG after the nearest neighbourhood", async () => {
+  const place = (id: number, name: string, lat: number, lon: number) => ({ type: "node", id, lat, lon, tags: { place: "suburb", name } });
+  await refreshCallLeads(overpass([SAI, place(9001, "Electronic City Phase 1", 12.846, 77.666), place(9002, "Hebbal", 13.0, 77.6)]));
+  expect((await getLead("node/101"))?.area).toBe("Electronic City Phase 1");
+  expect(await getLead("node/9001")).toBeNull();
+});
+
+test("nameGender reads Ladies or Gents only from what the name says", () => {
+  expect(nameGender("Sri Sai PG for Ladies")).toBe("female");
+  expect(nameGender("Amulya Women's PG")).toBe("female");
+  expect(nameGender("GMR pg for gents")).toBe("male");
+  expect(nameGender("Atithi Executive PG for Men")).toBe("male");
+  expect(nameGender("Sri Srinivasa Ladies and Gents PG")).toBe("any");
+  expect(nameGender("Bluebell PG")).toBeNull();
+});
+
+test("unconfirmedNear filters by the gender in the name and carries the area", async () => {
+  const at = { lat: 13.6, lng: 77.4 };
+  const node = (id: number, name: string, lat: number) => ({ type: "node", id, lat, lon: 77.4, tags: { name } });
+  await refreshCallLeads(overpass([
+    node(901, "Rose PG for Ladies", 13.601), node(902, "Lion PG for Gents", 13.602),
+    node(903, "Ladies and Gents PG", 13.603), node(904, "Plain PG", 13.604),
+    { type: "node", id: 9101, lat: 13.6, lon: 77.4, tags: { place: "neighbourhood", name: "Test Nagar" } },
+  ]));
+  expect((await unconfirmedNear(at, { gender: "male" })).map((r) => r.name)).toEqual(["Lion PG for Gents", "Ladies and Gents PG"]);
+  expect((await unconfirmedNear(at, { gender: "female" })).map((r) => r.gender)).toEqual(["female", "any"]);
+  const all = await unconfirmedNear(at);
+  expect(all.map((r) => r.gender)).toEqual(["female", "male", "any", null]);
+  expect(all.every((r) => r.area === "Test Nagar")).toBe(true);
+});
+
+test("a nearby suburb names the area before a smaller neighbourhood; a far one doesn't", async () => {
+  const place = (id: number, kind: string, name: string, lat: number) => ({ type: "node", id, lat, lon: 77.2, tags: { place: kind, name } });
+  const pgAt = (id: number, lat: number) => ({ type: "node", id, lat, lon: 77.2, tags: { name: `PG ${id}` } });
+  // PG 951: suburb 1.7 km away, neighbourhood 0.3 km away. PG 952: suburb 5 km away, neighbourhood 0.2 km away.
+  await refreshCallLeads(overpass([
+    pgAt(951, 13.7), place(9201, "suburb", "HSR Layout", 13.715), place(9202, "neighbourhood", "Sector 7", 13.7027),
+    pgAt(952, 13.9), place(9203, "suburb", "Far Suburb", 13.945), place(9204, "quarter", "Phase 1", 13.9018),
+  ]));
+  expect((await getLead("node/951"))?.area).toBe("HSR Layout");
+  expect((await getLead("node/952"))?.area).toBe("Phase 1");
 });

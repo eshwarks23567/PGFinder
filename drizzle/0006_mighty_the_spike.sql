@@ -1,0 +1,1 @@
+ALTER TABLE "call_lead" ADD COLUMN "area" text DEFAULT '' NOT NULL;

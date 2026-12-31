@@ -36,7 +36,7 @@ const PRIORITY_CHIPS = [
  * A ranked list of PGs around a park or a searched place: filter chips, priorities, list or map, cards.
  * fixed: query values every link and the filter form must keep (a place search's q, lat, lng, label, mode).
  * live: ranked for living near the place, so cards show distance instead of commute.
- * unconfirmed: real PGs from OpenStreetMap nobody has checked, listed by name and distance only.
+ * unconfirmed: real PGs from OpenStreetMap nobody has checked, grouped by neighbourhood, with no rent or rooms.
  */
 export function ResultsView({
   title, topbar, center, results, f, mapView, basePath, fixed = {}, pgHref, empty, rankPing, live = false, modeChips, unconfirmed = [],
@@ -46,7 +46,7 @@ export function ResultsView({
   mapView: boolean; basePath: string; fixed?: Record<string, string | undefined>;
   pgHref: (id: number, pos: number | undefined, listQs: string) => string; empty: ReactNode; rankPing: boolean;
   live?: boolean; modeChips?: ReactNode; estimateNote?: string;
-  unconfirmed?: { osmId: string; name: string; address: string; km: number }[];
+  unconfirmed?: { osmId: string; name: string; address: string; area: string; km: number; minutes: number; gender: "male" | "female" | "any" | null }[];
 }) {
   // The current choices as URL values, built from the parsed filters so junk params never travel on.
   const current = { ...fixed, view: mapView ? "map" : undefined, max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), priority: f.priority };
@@ -61,6 +61,35 @@ export function ResultsView({
   const sources = results.flatMap((r) => r.commuteSource ?? []);
   // Said once above the list when every time is a guess; per row only when guesses sit among traffic-based times.
   const allEstimated = sources.length > 0 && sources.every((s) => s !== "tomtom");
+  // Rent and sharing are unknown for OpenStreetMap PGs, so those filters hide them; gender comes from the name.
+  const showArea = !mapView && f.maxRent === undefined && f.sharing === undefined && unconfirmed.length > 0;
+  const groups = new Map<string, typeof unconfirmed>();
+  for (const u of unconfirmed) groups.set(u.area, [...(groups.get(u.area) ?? []), u]);
+  const areaGroups = [...groups].sort(([a], [b]) => Number(!a) - Number(!b)); // nearest first, unnamed last
+  const areaSection = showArea && (
+    <section className="unconfirmed" aria-labelledby="unconfirmed-head">
+      <h2 id="unconfirmed-head">PGs by area</h2>
+      <p className="muted small">Found on OpenStreetMap. Rent and rooms not listed yet, so call before you visit.</p>
+      {areaGroups.map(([area, pgs]) => (
+        <div key={area || "other"}>
+          <h3>{area || "Other areas"} <span className="muted small">· {pgs.length} {pgs.length === 1 ? "PG" : "PGs"}</span></h3>
+          <ul>
+            {pgs.map((u) => (
+              <li key={u.osmId}>
+                <b>{u.name}</b>
+                {u.address && <span className="muted small">{u.address}</span>}
+                <span className="small">
+                  {u.gender && <>{genderText[u.gender]} · </>}
+                  {u.km.toFixed(1)} km away{!live && <>, about {u.minutes} min commute</>} · <span className="tag">Rent not listed yet</span>
+                </span>
+                <a className="small" href={`https://www.openstreetmap.org/${u.osmId}`}>See on OpenStreetMap</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
   const pins = results.map((r) => ({
     lat: r.lat, lng: r.lng, label: r.name, price: shortRupees(r.rent), href: pgHref(r.id, undefined, listQs),
     detail: `${live ? `${r.distanceKm.toFixed(1)} km away · ` : r.amMinutes !== null ? `${r.amMinutes} min at 9 am · ` : ""}${rupees(r.rent)} a month`,
@@ -116,8 +145,11 @@ export function ResultsView({
       </section>
 
       {results.length === 0 ? (
+        <>
+        {/* No checked PGs yet: the real ones come first, the "none verified yet" note after them. */}
+        {areaSection}
         <div className="empty">
-          {filtered ? (
+          {filtered && !showArea ? (
             <>
               <h2>No PGs match these filters</h2>
               <p className="muted">Try a higher budget or any sharing.</p>
@@ -125,6 +157,7 @@ export function ResultsView({
             </>
           ) : empty}
         </div>
+        </>
       ) : (
         <>
           <div className="list-head">
@@ -194,22 +227,7 @@ export function ResultsView({
           </Link>
         </>
       )}
-      {/* Filters can't apply to them (rent and who it's for are unknown), so they'd contradict "No PGs match". */}
-      {!mapView && !filtered && unconfirmed.length > 0 && (
-        <section className="unconfirmed" aria-labelledby="unconfirmed-head">
-          <h2 id="unconfirmed-head">Other PGs nearby, not confirmed yet</h2>
-          <p className="muted small">Found on OpenStreetMap. We haven&apos;t checked their rent, rooms or food, so call or visit before you decide.</p>
-          <ul>
-            {unconfirmed.map((u) => (
-              <li key={u.osmId}>
-                <b>{u.name}</b>
-                {u.address && <span className="muted small">{u.address}</span>}
-                <span className="small">{u.km.toFixed(1)} km away. <a href={`https://www.openstreetmap.org/${u.osmId}`}>See on OpenStreetMap</a></span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {results.length > 0 && areaSection}
     </div>
     {!mapView && results.length > 0 && <DesktopMap park={center} pins={pins} />}
     </div>
