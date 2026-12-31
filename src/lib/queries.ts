@@ -8,7 +8,7 @@ import { fromRent } from "./format";
 import { rankPgs, type Candidate, type Priority, type Ranked } from "./rank";
 
 export type Park = typeof techPark.$inferSelect;
-export type Filters = { maxRent?: number; gender?: "male" | "female"; sharing?: 1 | 2 | 3 | 4; priority?: Priority };
+export type Filters = { maxRent?: number; gender?: "male" | "female"; sharing?: 1 | 2 | 3 | 4; priority?: Priority; km?: number };
 
 const opt = <T extends z.ZodTypeAny>(s: T) => s.optional().catch(undefined);
 export const filtersSchema = z
@@ -17,6 +17,7 @@ export const filtersSchema = z
     gender: opt(z.enum(["male", "female"])),
     sharing: opt(z.coerce.number().int().min(1).max(4)),
     priority: opt(z.enum(["commute", "price", "food", "safety"])),
+    km: opt(z.coerce.number().refine((n) => [1, 2, 5].includes(n))), // the distance chips
     sort: opt(z.enum(["commute", "rent"])), // links from before priorities replaced the Sort row
   })
   .transform(({ max_rent, sort, priority, ...f }) =>
@@ -116,7 +117,7 @@ export async function searchAround(center: { lat: number; lng: number; parkId?: 
     const free = allRooms.filter((r) => r.pgId === p.id && r.vacancies > 0).map((r) => r.rent);
     return free.length ? [Math.min(...free)] : [];
   }));
-  const pgs = inRange.filter((p) => !f.gender || p.gender === f.gender || p.gender === "any");
+  const pgs = inRange.filter((p) => (!f.gender || p.gender === f.gender || p.gender === "any") && (!f.km || haversineKm(p, park) <= f.km));
   const ids = pgs.map((p) => p.id);
   if (!ids.length) return [];
   const rooms = allRooms.filter((r) => ids.includes(r.pgId));

@@ -12,7 +12,7 @@ export default async function ParkPage({ params, searchParams }: PageProps<"/par
   const sp = await searchParams;
   const f = filtersSchema.parse(sp);
   const results = (await searchPgs(park.id, f)) ?? [];
-  const areaPgs = await unconfirmedNear(park, { gender: f.gender });
+  const areaPgs = await unconfirmedNear(park, { gender: f.gender, km: f.km });
   await recordVisit();
   return (
     <ResultsView

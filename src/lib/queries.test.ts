@@ -181,3 +181,13 @@ test("a point with no PGs within 10 km gives an empty list", async () => {
   const park = (await getPark(whitefield))!;
   expect(await searchAround({ lat: park.lat, lng: park.lng }, {})).toEqual([]);
 });
+
+test("km keeps only 1, 2 or 5 and narrows the search to that distance", async () => {
+  expect(filtersSchema.parse({ km: "2" })).toEqual({ km: 2 });
+  for (const km of ["0", "3", "abc", "-1"]) expect(filtersSchema.parse({ km })).toEqual({});
+  const all = (await searchPgs(infosys, {}))!;
+  const near = (await searchPgs(infosys, { km: 1 }))!;
+  expect(near.length).toBeGreaterThan(0);
+  expect(near.length).toBeLessThan(all.length);
+  expect(near.every((r) => r.distanceKm <= 1)).toBe(true);
+});

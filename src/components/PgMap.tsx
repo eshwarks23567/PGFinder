@@ -3,8 +3,8 @@ import { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 type Point = { lat: number; lng: number; label: string };
-/** price: shown on the pin instead of a plain marker. href and detail fill the popup. */
-export type Pin = Point & { price?: string; href?: string; detail?: string };
+/** price: shown on the pin instead of a plain marker. dot: a small dot (PGs with no known rent). href, detail and more fill the popup. */
+export type Pin = Point & { price?: string; href?: string; detail?: string; dot?: boolean; more?: { href: string; text: string } };
 
 function popupContent(p: Pin) {
   const box = document.createElement("div");
@@ -13,6 +13,7 @@ function popupContent(p: Pin) {
   if (p.href) (title as HTMLAnchorElement).href = p.href;
   box.append(title);
   if (p.detail) box.append(Object.assign(document.createElement("p"), { textContent: p.detail }));
+  if (p.more) box.append(Object.assign(document.createElement("a"), { href: p.more.href, textContent: p.more.text, className: "more" }));
   return box;
 }
 
@@ -28,20 +29,23 @@ export function PgMap({ pins, park, parks = [], focus, tall }: {
     let cancelled = false; // cleanup can run before the library loads; without this, both maps get built
     import("maplibre-gl").then(({ Map, Marker, Popup, LngLatBounds, setWorkerUrl }) => {
       setWorkerUrl("/maplibre-gl-worker.mjs"); // copied from node_modules by postinstall; bundlers can't resolve it
-      if (cancelled || !ref.current || !pins.length) return;
+      const first = pins[0] ?? park ?? parks[0];
+      if (cancelled || !ref.current || !first) return;
       map = new Map({
         container: ref.current,
         style: "https://tiles.openfreemap.org/styles/liberty",
-        center: [pins[0].lng, pins[0].lat],
+        center: [first.lng, first.lat],
         zoom: 14,
         cooperativeGestures: true,
       });
       mapRef.current = map;
-      const bounds = new LngLatBounds([pins[0].lng, pins[0].lat], [pins[0].lng, pins[0].lat]);
+      const bounds = new LngLatBounds([first.lng, first.lat], [first.lng, first.lat]);
+      // ponytail: one DOM marker per PG; fine for a few hundred, switch dots to a GeoJSON circle layer past ~2,000.
       for (const [i, p] of pins.entries()) {
-        const el = p.price ? Object.assign(document.createElement("button"), { className: "pin", textContent: p.price, type: "button" }) : undefined;
+        const el = p.price ? Object.assign(document.createElement("button"), { className: "pin", textContent: p.price, type: "button" })
+          : p.dot ? Object.assign(document.createElement("button"), { className: "dot", type: "button" }) : undefined;
         el?.style.setProperty("--i", String(Math.min(i, 12))); // staggered drop-in
-        el?.setAttribute("aria-label", `${p.label}, ${p.price}`);
+        el?.setAttribute("aria-label", p.price ? `${p.label}, ${p.price}` : p.label);
         // A keyboard press fires Marker's own toggle and then a click that reaches the map and toggles back; stop the second.
         el?.addEventListener("click", (e) => { if (e.detail === 0) e.stopPropagation(); });
         const popup = new Popup({ offset: 16 }).setDOMContent(popupContent(p));
@@ -55,7 +59,7 @@ export function PgMap({ pins, park, parks = [], focus, tall }: {
         new Marker({ color: "#ffcf33" }).setLngLat([k.lng, k.lat]).setPopup(new Popup().setText(k.label)).addTo(map);
         bounds.extend([k.lng, k.lat]);
       }
-      if (pins.length > 1 || park || parks.length) map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 0 });
+      if (pins.length + parks.length + (park ? 1 : 0) > 1) map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 0 });
     });
     return () => { cancelled = true; map?.remove(); mapRef.current = undefined; };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- key covers the coordinates, not the array identity

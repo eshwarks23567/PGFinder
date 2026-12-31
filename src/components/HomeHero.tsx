@@ -3,10 +3,11 @@ import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { PgMap } from "./PgMap";
 import RotatingText, { type RotatingTextRef } from "./reactbits/RotatingText";
-import { groupByCluster, shortRupees } from "@/lib/format";
+import { groupByCluster, mapsSearch, shortRupees } from "@/lib/format";
 
 type Park = { id: number; name: string; cluster: string; lat: number; lng: number; pgCount: number };
 type HomePin = { id: number; name: string; lat: number; lng: number; rent: number };
+type Dot = { name: string; area: string; lat: number; lng: number };
 
 const subscribe = (cb: () => void) => {
   const m = matchMedia("(prefers-reduced-motion: reduce)");
@@ -18,7 +19,7 @@ const subscribe = (cb: () => void) => {
  * Home hero: the park name in the headline cycles (React Bits RotatingText), the map glides to that park and its row
  * lights up. Pointing at a row pauses the cycle on that park.
  */
-export function HomeHero({ parks, pins }: { parks: Park[]; pins: HomePin[] }) {
+export function HomeHero({ parks, pins, dots = [] }: { parks: Park[]; pins: HomePin[]; dots?: Dot[] }) {
   const reduced = useSyncExternalStore(subscribe, () => matchMedia("(prefers-reduced-motion: reduce)").matches, () => false);
   const [active, setActive] = useState(0);
   const [held, setHeld] = useState(false);
@@ -48,9 +49,12 @@ export function HomeHero({ parks, pins }: { parks: Park[]; pins: HomePin[] }) {
         </h1>
         <p className="lede">Pick your tech park. We rank the PGs around it by commute time, rent and what verified residents say.</p>
       </div>
-      {pins.length > 0 && (
+      {parks.length > 0 && (
         <div className="home-map" onPointerDown={() => setHandsOn(true)} onFocus={() => setHandsOn(true)} onWheel={() => setHandsOn(true)}>
-          <PgMap tall pins={pins.map((p) => ({ lat: p.lat, lng: p.lng, label: p.name, price: shortRupees(p.rent), href: `/pg/${p.id}`, detail: `From ${shortRupees(p.rent)} a month` }))}
+          <PgMap tall pins={[
+            ...pins.map((p) => ({ lat: p.lat, lng: p.lng, label: p.name, price: shortRupees(p.rent), href: `/pg/${p.id}`, detail: `From ${shortRupees(p.rent)} a month` })),
+            ...dots.map((d) => ({ lat: d.lat, lng: d.lng, label: d.name, dot: true, detail: d.area ? `${d.area} · rent not listed yet` : "Rent not listed yet", more: { href: mapsSearch(d.name, d.area), text: "See on Google Maps" } })),
+          ]}
             parks={parks.map((p) => ({ lat: p.lat, lng: p.lng, label: p.name }))}
             focus={moved && parks[active] ? parks[active] : null} />
         </div>
