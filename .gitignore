@@ -44,3 +44,18 @@ next-env.d.ts
 !.env.example
 .superpowers
 /public/maplibre-gl-worker.mjs
+
+# local data and scratch (never commit: holds test accounts and phone numbers)
+*.log
+/.taste-skill/
+/graphify-out/
+/unslop/
+/unslop-story/
+.claude/settings.local.json
+
+# editors and OS files (Windows and OneDrive add these)
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+~$*

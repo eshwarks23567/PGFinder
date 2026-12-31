@@ -10,10 +10,10 @@ async function connect(): Promise<Db> {
   if (process.env.DATABASE_URL) {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const postgres = (await import("postgres")).default;
-    // prepare:false: Supabase's pooled (transaction-mode) URL rejects prepared statements
+    // prepare:false: pooled (transaction-mode) Postgres URLs such as Neon's reject prepared statements
     return drizzle(postgres(process.env.DATABASE_URL, { prepare: false }), { schema }) as unknown as Db;
   }
-  if (process.env.VERCEL) throw new Error("DATABASE_URL is not set. Add your Supabase connection string in Vercel project settings.");
+  if (process.env.VERCEL) throw new Error("DATABASE_URL is not set. Connect a Neon database in the Vercel project (Storage).");
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
