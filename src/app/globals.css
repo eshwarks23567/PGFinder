@@ -454,7 +454,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .print-only { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
-  * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
   .headline span[aria-hidden] { opacity: 1 !important; filter: none !important; transform: none !important; }
   ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*), ::view-transition-image-pair(*) {
     animation-duration: 0s !important; animation-delay: 0s !important;

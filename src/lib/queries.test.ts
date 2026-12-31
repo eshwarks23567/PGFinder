@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { seed } from "@/db/seed";
 import { callLead, pg as pgTable, techPark } from "@/db/schema";
 import { pgInput, savePg } from "./admin";
+import { unconfirmedNear } from "./callLeads";
 import { filtersSchema, getPark, getPg, homePins, listParks, searchAround, searchPgs } from "./queries";
 
 let infosys: number, whitefield: number;
@@ -38,6 +39,8 @@ test("the count includes real PGs from OpenStreetMap that the park page lists", 
     { osmId: "node/9105", name: "Far PG", lat: park.lat + 0.5, lng: park.lng },
   ]);
   expect((await listParks()).find((p) => p.id === whitefield)!.pgCount).toBe(2);
+  // The home count and the park page use one rule, so they can't disagree.
+  expect((await unconfirmedNear(park)).length).toBe(2);
   await db.delete(callLead);
 });
 

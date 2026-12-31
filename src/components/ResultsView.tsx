@@ -163,7 +163,13 @@ export function ResultsView({
       </section>
 
       {mapView && allPins.length > 0 ? (
-        <PgMap tall park={center} pins={allPins} />
+        <>
+          <p className="list-note">
+            {allPins.length} {allPins.length === 1 ? "PG" : "PGs"} within {f.km ?? PARK_RADIUS_KM} km
+            {dots.length > 0 && results.length > 0 && <> ({results.length} checked, {dots.length} with rent not listed yet)</>}
+          </p>
+          <PgMap tall park={center} pins={allPins} />
+        </>
       ) : results.length === 0 ? (
         <>
         {/* No checked PGs yet: the real ones come first, the "none verified yet" note after them. */}
@@ -246,7 +252,8 @@ export function ResultsView({
         </>
       )}
       {!mapView && results.length > 0 && areaSection}
-      {allPins.length > 0 && (
+      {/* In map view the toggle stays even with nothing to show, so there's always a way back to the list. */}
+      {(allPins.length > 0 || mapView) && (
         <Link className="view-toggle no-print" href={href("view", mapView ? "" : "map")} scroll={false}>
           {mapView ? "List" : "Map"}
         </Link>

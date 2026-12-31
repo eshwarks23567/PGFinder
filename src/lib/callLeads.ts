@@ -74,12 +74,14 @@ export async function refreshCallLeads(f: typeof fetch = fetch): Promise<{ added
   return { added: ids.length - known.length, updated: known.length };
 }
 
+// Exclusions re-applied on read so rows stored before a rule existed drop out too.
+const maybePg = (name: string) => !NOT_PG.test(name) && !STREET.test(name);
+
 // ponytail: distance in JS over every lead (a few hundred); move to SQL if the table reaches tens of thousands.
 async function withinRadius(center: { lat: number; lng: number }, status: "new" | "skipped") {
   const db = await getDb();
   const leads = await db.select().from(callLead).where(eq(callLead.status, status));
-  // Exclusions re-applied here so rows stored before a rule existed drop out too.
-  return leads.filter((l) => !NOT_PG.test(l.name) && !STREET.test(l.name))
+  return leads.filter((l) => maybePg(l.name))
     .map((l) => ({ ...l, km: haversineKm(l, center) }))
     .filter((l) => l.km <= PARK_RADIUS_KM)
     .sort((a, b) => a.km - b.km);
@@ -94,6 +96,8 @@ export async function leadsNear(parkId: number, o: { skipped?: boolean } = {}) {
 
 // Public pages only list names that say what they are; "Women's Hostel" alone is often a campus or college building.
 const SAYS_PG = /\bPG\b|\bP\.G\b|paying guest|co-?\s?living|colive/i;
+/** The one rule for which OpenStreetMap names public pages, maps and counts show. */
+const listedPublicly = (name: string) => maybePg(name) && SAYS_PG.test(name);
 
 const FEMALE = /ladies|women|girls|\bfemale\b|\bwomen'?s\b/i;
 const MALE = /\bgents\b|\bmen\b|\bmen'?s\b|\bboys\b|\bmale\b/i;
@@ -107,7 +111,7 @@ export function nameGender(name: string): "male" | "female" | "any" | null {
 /** Real PGs not yet checked, for public pages: name, place and what the name says, never the phone or status.
  * With a gender filter, only PGs whose name says they take that gender; with km, only those that close. */
 export async function unconfirmedNear(center: { lat: number; lng: number }, o: { gender?: "male" | "female"; km?: number } = {}, limit = Infinity) {
-  return (await withinRadius(center, "new")).filter((l) => SAYS_PG.test(l.name) && (!o.km || l.km <= o.km))
+  return (await withinRadius(center, "new")).filter((l) => listedPublicly(l.name) && (!o.km || l.km <= o.km))
     .map(({ osmId, name, address, area, lat, lng, km }) =>
       ({ osmId, name, address, area, lat, lng, km, minutes: estimateMinutes({ lat, lng }, center), gender: nameGender(name) }))
     .filter((l) => !o.gender || l.gender === o.gender || l.gender === "any")
@@ -118,7 +122,7 @@ export async function unconfirmedNear(center: { lat: number; lng: number }, o: {
 export async function publicLeadSpots() {
   const db = await getDb();
   const leads = await db.select({ name: callLead.name, area: callLead.area, lat: callLead.lat, lng: callLead.lng }).from(callLead).where(eq(callLead.status, "new"));
-  return leads.filter((l) => SAYS_PG.test(l.name) && !NOT_PG.test(l.name) && !STREET.test(l.name));
+  return leads.filter((l) => listedPublicly(l.name));
 }
 
 export async function setLeadStatus(osmId: string, status: "skipped" | "new") {
