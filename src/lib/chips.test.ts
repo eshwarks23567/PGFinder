@@ -26,6 +26,7 @@ test("back to the list keeps its filters and sort, nothing else", () => {
   expect(backToList("1", "gender=female&sort=rent")).toBe("/park/1?gender=female&sort=rent");
   expect(backToList("1", "view=map&evil=1&max_rent=8000")).toBe("/park/1?max_rent=8000");
   expect(backToList("1", null)).toBe("/park/1");
+  expect(backToList("1", "km=2&gender=male")).toBe("/park/1?gender=male&km=2"); // the distance chip survives the trip
   expect(backToList("abc", "gender=male")).toBeNull();
   expect(backToList(null, null)).toBeNull();
 });

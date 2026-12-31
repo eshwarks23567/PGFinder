@@ -13,7 +13,7 @@ const pick = (qs: string | null, keys: string[]) => {
   return new URLSearchParams(keys.flatMap((k) => (from.get(k) ? [[k, from.get(k)!]] : [])));
 };
 
-const LIST_KEYS = ["max_rent", "gender", "sharing", "priority", "sort"];
+const LIST_KEYS = ["max_rent", "gender", "sharing", "priority", "sort", "km"];
 /** Where a PG page's back button goes: its park list with the filters and sort the visitor had. null without a valid park. */
 export function backToList(park: string | null, list: string | null): string | null {
   if (!park || !/^\d+$/.test(park)) return null;

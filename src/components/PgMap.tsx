@@ -43,7 +43,8 @@ export function PgMap({ pins, park, parks = [], focus, tall }: {
       // ponytail: one DOM marker per PG; fine for a few hundred, switch dots to a GeoJSON circle layer past ~2,000.
       for (const [i, p] of pins.entries()) {
         const el = p.price ? Object.assign(document.createElement("button"), { className: "pin", textContent: p.price, type: "button" })
-          : p.dot ? Object.assign(document.createElement("button"), { className: "dot", type: "button" }) : undefined;
+          // Out of the tab order: the list beside or below every map carries the same PGs, so keyboards skip the dots.
+          : p.dot ? Object.assign(document.createElement("button"), { className: "dot", type: "button", tabIndex: -1 }) : undefined;
         el?.style.setProperty("--i", String(Math.min(i, 12))); // staggered drop-in
         el?.setAttribute("aria-label", p.price ? `${p.label}, ${p.price}` : p.label);
         // A keyboard press fires Marker's own toggle and then a click that reaches the map and toggles back; stop the second.

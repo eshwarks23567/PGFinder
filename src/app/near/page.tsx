@@ -60,7 +60,7 @@ export default async function NearPage({ searchParams }: PageProps<"/near">) {
   const areaPgs = await unconfirmedNear(place, { gender: f.gender, km: f.km });
   await recordVisit();
   const fixed = { q: q || undefined, lat: String(place.lat), lng: String(place.lng), label: place.label, mode: live ? "live" : undefined };
-  const filters = { max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), priority: f.priority };
+  const filters = { max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), priority: f.priority, km: f.km?.toString() };
   const modeHref = (mode: string) => `/near${toggleParam({ ...fixed, ...filters, mode: undefined, priority: mode && f.priority === "commute" ? undefined : f.priority }, "mode", mode)}`;
   const short = place.label.split(",")[0];
 
