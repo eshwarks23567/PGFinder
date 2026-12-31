@@ -57,7 +57,7 @@ export default async function NearPage({ searchParams }: PageProps<"/near">) {
   const f = filtersSchema.parse(sp);
   if (live && f.priority === "commute") f.priority = undefined; // no commute to weigh when living near the place
   const results = await searchAround(place, f, { near: live });
-  const areaPgs = await unconfirmedNear(place, { gender: f.gender });
+  const areaPgs = await unconfirmedNear(place, { gender: f.gender, km: f.km });
   await recordVisit();
   const fixed = { q: q || undefined, lat: String(place.lat), lng: String(place.lng), label: place.label, mode: live ? "live" : undefined };
   const filters = { max_rent: f.maxRent?.toString(), gender: f.gender, sharing: f.sharing?.toString(), priority: f.priority };
