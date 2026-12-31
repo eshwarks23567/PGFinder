@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/auth";
 import { leadsNear, leadTel } from "@/lib/callLeads";
+import { mapsSearch } from "@/lib/format";
 import { listParks } from "@/lib/queries";
 import { refreshLeadsAction, setLeadStatusAction } from "../actions";
 
@@ -15,7 +16,7 @@ export default async function CallList({ searchParams }: PageProps<"/admin/calls
   return (
     <>
       <h1>PGs to call</h1>
-      <p className="small muted">Real PGs from OpenStreetMap. Call the owner, then add the PG with the details they give you. Nothing here is public.</p>
+      <p className="small muted">Real PGs from OpenStreetMap. No phone listed? Google Maps usually has it. Call the owner, then add the PG with the details they give you. Phone numbers here are never shown publicly.</p>
       {typeof q.error === "string" && <p className="error" role="alert">{q.error}</p>}
       {typeof q.found === "string" && <p className="notice" role="status">{q.found}</p>}
 
@@ -34,6 +35,7 @@ export default async function CallList({ searchParams }: PageProps<"/admin/calls
       </form>
 
       <h2>{leads.length} {skipped ? "skipped" : "to call"} near {park?.name}</h2>
+      {park && <p className="small"><a href={mapsSearch(`PG near ${park.name}`)}>Find more PGs near {park.name} on Google Maps</a> to add ones OpenStreetMap misses.</p>}
       {leads.length > 0 && (
         <table>
           <thead><tr><th>PG</th><th><span className="sr-only">Actions</span></th></tr></thead>
@@ -43,7 +45,7 @@ export default async function CallList({ searchParams }: PageProps<"/admin/calls
                 {l.name}
                 <span className="small muted" style={{ display: "block" }}>{l.address || "No address in OpenStreetMap"}</span>
                 <span className="small" style={{ display: "block" }}>{l.phone ? <a href={leadTel(l.phone)}>{l.phone}</a> : "No phone listed"}</span>
-                <span className="small muted" style={{ display: "block" }}>{l.km.toFixed(1)} km away</span>
+                <span className="small muted" style={{ display: "block" }}>{l.km.toFixed(1)} km away · <a href={mapsSearch(l.name, l.area)}>Google Maps</a></span>
               </td>
               <td>
                 <div className="row">

@@ -10,7 +10,7 @@ import { RevealItem } from "@/components/Reveal";
 import { TopbarTitle } from "@/components/AppNav";
 import { toggleParam } from "@/lib/chips";
 import { PARK_RADIUS_KM } from "@/lib/commute";
-import { genderText, ratingText, rupees, shortRupees, verifiedText } from "@/lib/format";
+import { genderText, mapsSearch, ratingText, rupees, shortRupees, verifiedText } from "@/lib/format";
 import type { Filters, SearchResult } from "@/lib/queries";
 
 const BUDGETS = [8000, 10000, 12000];
@@ -69,7 +69,8 @@ export function ResultsView({
   const areaSection = showArea && (
     <section className="unconfirmed" aria-labelledby="unconfirmed-head">
       <h2 id="unconfirmed-head">PGs by area</h2>
-      <p className="muted small">Found on OpenStreetMap. Rent and rooms not listed yet, so call before you visit.</p>
+      <p className="muted small">Found on OpenStreetMap. Rent and rooms aren&apos;t listed yet: Google Maps often has reviews and the owner&apos;s number, so check there and call before you visit.</p>
+      <p className="small"><a href={mapsSearch(`PG near ${center.label}`)}>More PGs near {center.label} on Google Maps</a></p>
       {areaGroups.map(([area, pgs], i) => (
         <details key={area || "other"} open={i < 2}>
           <summary><h3>{area || "Other areas"}</h3> <span className="muted small">{pgs.length} {pgs.length === 1 ? "PG" : "PGs"}</span></summary>
@@ -82,7 +83,9 @@ export function ResultsView({
                   {u.gender && <>{genderText[u.gender]} · </>}
                   {u.km.toFixed(1)} km away{!live && <>, about {u.minutes} min commute</>} · <span className="tag">Rent not listed yet</span>
                 </span>
-                <a className="small" href={`https://www.openstreetmap.org/${u.osmId}`}>See on OpenStreetMap</a>
+                <span className="small">
+                  <a href={mapsSearch(u.name, u.area)}>See on Google Maps</a> · <a href={`https://www.openstreetmap.org/${u.osmId}`}>OpenStreetMap</a>
+                </span>
               </li>
             ))}
           </ul>

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fromRent, groupByCluster, ratingText, rupees, shortRupees, verifiedText, initials } from "./format";
+import { fromRent, groupByCluster, ratingText, rupees, shortRupees, verifiedText, initials, mapsSearch } from "./format";
 
 const now = new Date("2026-12-21T12:00:00Z");
 test("verified text", () => {
@@ -36,4 +36,10 @@ test("from-rent prices from free beds, and from any room only when all are full"
   expect(fromRent([{ rent: 8500, vacancies: 0 }, { rent: 10500, vacancies: 2 }])).toBe(10500);
   expect(fromRent([{ rent: 8500, vacancies: 0 }, { rent: 9000, vacancies: 0 }])).toBe(8500);
   expect(fromRent([])).toBeNull();
+});
+
+test("a Google Maps search link for a PG or a park, with the words joined and encoded", () => {
+  expect(mapsSearch("Sri Sai PG for Ladies", "HSR Layout")).toBe(
+    "https://www.google.com/maps/search/?api=1&query=Sri%20Sai%20PG%20for%20Ladies%2C%20HSR%20Layout%2C%20Bengaluru");
+  expect(mapsSearch("Zolo & Co", "")).toBe("https://www.google.com/maps/search/?api=1&query=Zolo%20%26%20Co%2C%20Bengaluru");
 });

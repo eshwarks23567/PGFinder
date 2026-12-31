@@ -36,3 +36,7 @@ export function fromRent(rooms: { rent: number; vacancies: number }[]): number |
   const rents = (free.length ? free : rooms).map((r) => r.rent);
   return rents.length ? Math.min(...rents) : null;
 }
+
+/** A Google Maps search (an official Maps URL: no key, nothing fetched or stored by us). */
+export const mapsSearch = (...words: string[]) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([...words, "Bengaluru"].filter(Boolean).join(", "))}`;
