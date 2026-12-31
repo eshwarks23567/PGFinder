@@ -117,7 +117,7 @@ export async function unconfirmedNear(center: { lat: number; lng: number }, o: {
 /** Where each real PG the public pages list stands, for counting them per park. */
 export async function publicLeadSpots() {
   const db = await getDb();
-  const leads = await db.select({ name: callLead.name, lat: callLead.lat, lng: callLead.lng }).from(callLead).where(eq(callLead.status, "new"));
+  const leads = await db.select({ name: callLead.name, area: callLead.area, lat: callLead.lat, lng: callLead.lng }).from(callLead).where(eq(callLead.status, "new"));
   return leads.filter((l) => SAYS_PG.test(l.name) && !NOT_PG.test(l.name) && !STREET.test(l.name));
 }
 
