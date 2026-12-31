@@ -117,11 +117,13 @@ test("unconfirmedNear lists PGs still to call, nearest first, without phones", a
   await markLeadAdded("node/705", p.id);
   const rows = await unconfirmedNear(at, {}, 2);
   expect(rows.map((r) => r.name)).toEqual(["Near PG", "Next PG"]);
-  expect(Object.keys(rows[0])).toEqual(["osmId", "name", "address", "area", "km", "minutes", "gender"]);
+  expect(Object.keys(rows[0])).toEqual(["osmId", "name", "address", "area", "lat", "lng", "km", "minutes", "gender"]);
   expect(rows[0].minutes).toBe(estimateMinutes({ lat: 12.951, lng: 77.70 }, at));
   expect(rows[0]).toMatchObject({ osmId: "node/701", address: "Outer Ring Road" });
   // A bare "Women's Hostel" is usually a campus or college building; publicly, only names that say PG or co-living.
   expect((await unconfirmedNear(at)).map((r) => r.name)).toEqual(["Near PG", "Next PG", "Stanza Co-living", "Third PG"]);
+  // Third PG is 1.1 km away, so "Within 1 km" drops it.
+  expect((await unconfirmedNear(at, { km: 1 })).map((r) => r.name)).toEqual(["Near PG", "Next PG", "Stanza Co-living"]);
 });
 
 test("streets named after PGs are neither stored nor listed", async () => {
