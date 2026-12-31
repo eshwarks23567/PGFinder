@@ -469,9 +469,14 @@ html { -webkit-tap-highlight-color: transparent; }
 /* Real PGs from OpenStreetMap nobody has checked, grouped by area: plain rows, quieter than result cards */
 .unconfirmed { margin-top: 40px; }
 .unconfirmed + .empty { margin-top: 40px; }
-.unconfirmed h3 { margin: 24px 0 0; font-size: 1.0625rem; }
+.unconfirmed details { margin-top: 12px; }
+.unconfirmed summary { display: flex; align-items: baseline; gap: 8px; padding: 12px 0; cursor: pointer; list-style: none; }
+.unconfirmed summary::-webkit-details-marker { display: none; }
+.unconfirmed summary::after { content: "›"; margin-left: auto; color: var(--muted); transform: rotate(90deg); transition: transform 0.2s; }
+.unconfirmed details[open] > summary::after { transform: rotate(-90deg); }
+.unconfirmed h3 { margin: 0; font-size: 1.0625rem; }
 .unconfirmed ul {
-  list-style: none; margin: 12px 0 0; padding: 0; background: var(--card);
+  list-style: none; margin: 0 0 8px; padding: 0; background: var(--card);
   border: 1px solid var(--line); border-radius: var(--radius-l); overflow: hidden;
 }
 .unconfirmed li { display: grid; gap: 4px; padding: 16px 20px; }

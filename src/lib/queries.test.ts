@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { seed } from "@/db/seed";
-import { pg as pgTable, techPark } from "@/db/schema";
+import { callLead, pg as pgTable, techPark } from "@/db/schema";
 import { pgInput, savePg } from "./admin";
 import { filtersSchema, getPark, getPg, homePins, listParks, searchAround, searchPgs } from "./queries";
 
@@ -24,6 +24,21 @@ test("each park counts the verified PGs in range", async () => {
   const parks = await listParks();
   expect(parks.find((p) => p.id === infosys)!.pgCount).toBe(7);
   expect(parks.find((p) => p.id === whitefield)!.pgCount).toBe(0);
+});
+
+test("the count includes real PGs from OpenStreetMap that the park page lists", async () => {
+  const db = await getDb();
+  const [park] = await db.select().from(techPark).where(eq(techPark.id, whitefield));
+  const at = { lat: park.lat + 0.01, lng: park.lng };
+  await db.insert(callLead).values([
+    { osmId: "node/9101", name: "Green Leaf PG", ...at },
+    { osmId: "node/9102", name: "Nest Co-living", ...at },
+    { osmId: "node/9103", name: "Govt Women's Hostel", ...at }, // the park page doesn't list it
+    { osmId: "node/9104", name: "Closed PG", status: "skipped", ...at },
+    { osmId: "node/9105", name: "Far PG", lat: park.lat + 0.5, lng: park.lng },
+  ]);
+  expect((await listParks()).find((p) => p.id === whitefield)!.pgCount).toBe(2);
+  await db.delete(callLead);
 });
 
 test("search returns all verified in-range PGs sorted by score", async () => {

@@ -106,12 +106,19 @@ export function nameGender(name: string): "male" | "female" | "any" | null {
 
 /** Real PGs not yet checked, for public pages: name, place and what the name says, never the phone or status.
  * With a gender filter, only PGs whose name says they take that gender. */
-export async function unconfirmedNear(center: { lat: number; lng: number }, o: { gender?: "male" | "female" } = {}, limit = 20) {
+export async function unconfirmedNear(center: { lat: number; lng: number }, o: { gender?: "male" | "female" } = {}, limit = Infinity) {
   return (await withinRadius(center, "new")).filter((l) => SAYS_PG.test(l.name))
     .map(({ osmId, name, address, area, lat, lng, km }) =>
       ({ osmId, name, address, area, km, minutes: estimateMinutes({ lat, lng }, center), gender: nameGender(name) }))
     .filter((l) => !o.gender || l.gender === o.gender || l.gender === "any")
     .slice(0, limit);
+}
+
+/** Where each real PG the public pages list stands, for counting them per park. */
+export async function publicLeadSpots() {
+  const db = await getDb();
+  const leads = await db.select({ name: callLead.name, lat: callLead.lat, lng: callLead.lng }).from(callLead).where(eq(callLead.status, "new"));
+  return leads.filter((l) => SAYS_PG.test(l.name) && !NOT_PG.test(l.name) && !STREET.test(l.name));
 }
 
 export async function setLeadStatus(osmId: string, status: "skipped" | "new") {

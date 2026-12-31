@@ -70,9 +70,9 @@ export function ResultsView({
     <section className="unconfirmed" aria-labelledby="unconfirmed-head">
       <h2 id="unconfirmed-head">PGs by area</h2>
       <p className="muted small">Found on OpenStreetMap. Rent and rooms not listed yet, so call before you visit.</p>
-      {areaGroups.map(([area, pgs]) => (
-        <div key={area || "other"}>
-          <h3>{area || "Other areas"} <span className="muted small">· {pgs.length} {pgs.length === 1 ? "PG" : "PGs"}</span></h3>
+      {areaGroups.map(([area, pgs], i) => (
+        <details key={area || "other"} open={i < 2}>
+          <summary><h3>{area || "Other areas"}</h3> <span className="muted small">{pgs.length} {pgs.length === 1 ? "PG" : "PGs"}</span></summary>
           <ul>
             {pgs.map((u) => (
               <li key={u.osmId}>
@@ -86,7 +86,7 @@ export function ResultsView({
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       ))}
     </section>
   );

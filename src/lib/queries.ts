@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { commute, photo, pg, review, room, techPark, user } from "@/db/schema";
+import { publicLeadSpots } from "./callLeads";
 import { estimateMinutes, haversineKm, PARK_RADIUS_KM, type Source } from "./commute";
 import { fromRent } from "./format";
 import { rankPgs, type Candidate, type Priority, type Ranked } from "./rank";
@@ -40,11 +41,11 @@ export type SearchResult = Ranked<Candidate> & {
   distanceKm: number; // straight-line km to the park or place searched
 };
 
-/** All parks by name. pgCount = verified PGs in range, the same set searchPgs starts from. */
+/** All parks by name. pgCount = PGs in range the park page lists: verified ones plus real ones from OpenStreetMap. */
 export async function listParks(): Promise<(Park & { pgCount: number })[]> {
   const db = await getDb();
   const parks = await db.select().from(techPark).orderBy(asc(techPark.name));
-  const pgs = await db.select({ lat: pg.lat, lng: pg.lng }).from(pg).where(isNotNull(pg.verifiedAt));
+  const pgs = [...await db.select({ lat: pg.lat, lng: pg.lng }).from(pg).where(isNotNull(pg.verifiedAt)), ...await publicLeadSpots()];
   const withCount = parks.map((p) => ({ ...p, pgCount: pgs.filter((x) => haversineKm(x, p) <= PARK_RADIUS_KM).length }));
   return withCount;
 }
