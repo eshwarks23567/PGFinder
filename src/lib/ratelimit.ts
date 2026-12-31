@@ -4,8 +4,9 @@ import { getDb } from "@/db";
 import { lead, waitlist } from "@/db/schema";
 
 export function ipHash(req: Request): string {
+  // A secret salt, or the hash of the ~4 billion IPv4 addresses could simply be computed and matched.
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-  return createHash("sha256").update(`${process.env.IP_SALT ?? "dev-salt"}:${ip}`).digest("hex");
+  return createHash("sha256").update(`${process.env.IP_SALT || process.env.AUTH_SECRET || "dev-salt"}:${ip}`).digest("hex");
 }
 
 /** True when this caller already wrote `limit` rows to `table` in the last `minutes`. */
